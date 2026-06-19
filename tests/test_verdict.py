@@ -1,3 +1,4 @@
+import numpy as np
 import verdict
 import config
 
@@ -30,3 +31,13 @@ def test_ambiguous_when_pass_only_without_nonidealities():
 
 def test_ambiguous_when_not_pure():
     assert verdict.classify(base(colocated_pure=False)) == "AMBIGUOUS"
+
+
+def test_alignment_perfect_and_anti():
+    g = np.array([1.0, -2.0, 3.0, -4.0])
+    al = verdict.alignment(g, g)        # drive == neg_grad: perfectly aligned
+    assert al["sign_match"] == 1.0
+    assert al["pearson"] > 0.999
+    al2 = verdict.alignment(-g, g)      # anti-aligned
+    assert al2["sign_match"] == 0.0
+    assert al2["pearson"] < -0.999

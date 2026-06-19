@@ -22,9 +22,9 @@ def alignment(drive, neg_grad):
     return {"sign_match": sign_match, "pearson": rho}
 
 
-def _within(loss, ref, tol=config.TOL_REL):
+def _within(loss, ref):
     """Check if loss is within relative tolerance of reference."""
-    return loss <= ref * (1.0 + tol)
+    return loss <= ref * (1.0 + config.TOL_REL)
 
 
 def classify(r):
