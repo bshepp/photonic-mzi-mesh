@@ -111,6 +111,10 @@ def train_colocated_medium(network, task, epochs, eta, beta, audit, rng, naive=F
 
     Returns ``{"loss_curve", "final_loss", "final_accuracy"}``.
     """
+    if any(b.use_sigma for b in network.blocks):
+        raise NotImplementedError(
+            "train_colocated_medium does not support use_sigma networks "
+            "(the medium index models phases only, not log-sigma attenuators)")
     vec, meta = mesh.pack(network)
     # Seed the index from the current phases wrapped into one period [0, 2*pi).
     med = medium_mod.Medium(size=vec.size, n0=(vec % (2.0 * np.pi)))

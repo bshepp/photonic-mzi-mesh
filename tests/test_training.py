@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 import mesh
 import tasks
 import audit
@@ -51,3 +52,13 @@ def test_colocated_intensity_path_reduces_loss_on_parity():
                                         audit=a, rng=np.random.default_rng(9))
     a.assert_provenance("optical", "physical-medium")
     assert r["loss_curve"][-1] <= r["loss_curve"][0]
+
+
+def test_colocated_medium_rejects_use_sigma():
+    rng = np.random.default_rng(99)
+    net = mesh.make_network(N=4, n_blocks=1, nonlin="identity", rng=rng, use_sigma=True)
+    t = tasks.unitary_fit_task(N=4, rng=np.random.default_rng(98))
+    a = audit.Audit()
+    with pytest.raises(NotImplementedError):
+        training.train_colocated_medium(net, t, epochs=2, eta=0.05, beta=1e-3,
+                                        audit=a, rng=np.random.default_rng(97))
