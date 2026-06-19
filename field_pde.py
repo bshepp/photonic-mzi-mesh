@@ -36,6 +36,14 @@ class FieldMedium:
     n0 : float or None
         Per-shifter initial index value (scalar broadcast to all x).
         Defaults to config.N_REST, matching the lumped Medium default.
+
+    Note
+    ----
+    The diffusion term is integrated with explicit forward-Euler, which is
+    conditionally stable only for diffusion * dt <= 0.5 (CFL stability for the
+    3-point Laplacian). The default diffusion=1.0 is stable at dt=1.0; for
+    large diffusion values (e.g., 1e3 in the lumped-limit test), use a
+    correspondingly small dt (e.g., 1e-3).
     """
 
     def __init__(self, size, n_x=8, diffusion=1.0, n0=None):
