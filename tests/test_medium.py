@@ -63,3 +63,17 @@ def test_naive_drive_does_not_align_with_gradient():
     drive = medium.naive_drive(net, t["x"])
     # naive (unsupervised) drive should be ~uncorrelated with the task gradient
     assert _pearson(drive, -g) < 0.5
+
+
+def test_naive_drive_uncorrelated_on_multiblock_nonlinear():
+    # Strengthened control (deferred from Task 12): on a non-degenerate 2-block
+    # saturable network with a real regression task, the unsupervised naive
+    # drive must still be uncorrelated with the (negative) task gradient.
+    rng = np.random.default_rng(11)
+    net = mesh.make_network(N=4, n_blocks=2, nonlin="saturable", rng=rng)
+    t = tasks.regression_task(N=4, rng=np.random.default_rng(12), P=6)
+    g, _ = adjoint.offline_grad(net, t["x"], t["field_target"], kind="field")
+    drive = medium.naive_drive(net, t["x"])
+    # Non-degenerate: the drive is not a constant vector (it varies per block).
+    assert np.std(drive) > 0.0
+    assert _pearson(drive, -g) < 0.5

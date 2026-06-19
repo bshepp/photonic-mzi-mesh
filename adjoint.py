@@ -317,27 +317,11 @@ def offline_grad_intensity(network, x, target, out_ports):
     (grad_vec, loss) : (ndarray, float)
         Packed gradient in :func:`mesh.pack` order and the scalar loss value.
     """
-    out_ports = np.asarray(out_ports)
     out, cache = mesh.forward(network, x)
-    N, P = out.shape
-    n_terms = len(out_ports) * P
-    # Build the full target matrix (N x P), non-zero only at selected ports.
-    full_t = np.zeros((N, P))
-    target_arr = np.asarray(target, dtype=float)
-    if target_arr.ndim <= 1:
-        # Shape (P,) — broadcast across all selected ports.
-        full_t[out_ports, :] = np.broadcast_to(target_arr, (len(out_ports), P))
-    else:
-        full_t[out_ports, :] = target_arr.reshape(len(out_ports), P)
-    # Residual only at selected ports; zero elsewhere.
-    sel = np.zeros((N, P), dtype=bool)
-    sel[out_ports, :] = True
-    resid = np.where(sel, np.abs(out) ** 2 - full_t, 0.0)
     # Real-gradient seed: dL/d Re(E_k) = 4*(|E|^2-t)*Re(E)/n, similarly for Im.
     # Encoding: lam.real = dL/dRe(E), lam.imag = dL/dIm(E) (matches _offline_core).
     # d(|E|^2)/dRe(E) = 2*Re(E) and d(|E|^2)/dIm(E) = 2*Im(E), giving factor 4.
-    lam = 4.0 * resid * out / n_terms
-    loss = float(np.sum(resid ** 2) / n_terms)
+    lam, loss = _intensity_seed(out, target, out_ports)
     g = _offline_core(network, cache, lam)
     return g, loss
 
@@ -362,3 +346,65 @@ def insitu_grad_scaled(network, x, target_field, beta):
     loss = float(np.mean(np.abs(out - target_field) ** 2))
     lam = beta * (out - target_field) * 2.0 / out.size
     return _insitu_core(network, cache, lam), loss
+
+
+def _intensity_seed(out, target, out_ports):
+    """Build the intensity-readout cotangent and loss for an MSE on |E|^2.
+
+    Returns ``(lam, loss)`` where ``lam = 4*(|E|^2 - t)*E / n_terms`` is masked
+    to ``out_ports`` (zero elsewhere) -- the SAME real-gradient encoding used by
+    :func:`offline_grad_intensity` (lam.real = dL/dRe(E), lam.imag = dL/dIm(E)).
+    Shared by the offline and in-situ intensity gradients so the seeding logic
+    lives in one place.
+    """
+    out_ports = np.asarray(out_ports)
+    N, P = out.shape
+    n_terms = len(out_ports) * P
+    full_t = np.zeros((N, P))
+    target_arr = np.asarray(target, dtype=float)
+    if target_arr.ndim <= 1:
+        full_t[out_ports, :] = np.broadcast_to(target_arr, (len(out_ports), P))
+    else:
+        full_t[out_ports, :] = target_arr.reshape(len(out_ports), P)
+    sel = np.zeros((N, P), dtype=bool)
+    sel[out_ports, :] = True
+    resid = np.where(sel, np.abs(out) ** 2 - full_t, 0.0)
+    lam = 4.0 * resid * out / n_terms
+    loss = float(np.sum(resid ** 2) / n_terms)
+    return lam, loss
+
+
+def insitu_grad_intensity(network, x, target, out_ports):
+    """In-situ quadrature-interference gradient for an intensity-readout MSE loss.
+
+    The intensity analogue of :func:`insitu_grad`: identical loss and cotangent
+    seed as :func:`offline_grad_intensity` (``lam = 4*(|E|^2 - t)*E / n_terms``
+    masked to ``out_ports``), but the reverse walk goes through
+    :func:`_insitu_core`, so the output-phase gradients come from the *measurable*
+    quadrature interference of the forward and adjoint fields. Demonstrates that
+    the intensity-task gradient is physically available from interference.
+
+    Returns ``(grad_vec, loss)`` with ``vec`` packed in :func:`mesh.pack` order.
+    """
+    out, cache = mesh.forward(network, x)
+    lam, loss = _intensity_seed(out, target, out_ports)
+    return _insitu_core(network, cache, lam), loss
+
+
+def insitu_grad_intensity_scaled(network, x, target, out_ports, beta):
+    """Same measurement as :func:`insitu_grad_intensity`, but the injected
+    intensity cotangent is scaled by ``beta`` before the reverse walk.
+
+    The intensity building block of the co-located contrastive drive (Arm 3b):
+    the medium injects the intensity error source at strength ``beta`` and
+    integrates the resulting quadrature interference. Returns the *raw* per-
+    parameter interference vector (NOT divided by ``beta``); because the forward
+    field is fixed and the adjoint walk is linear in the seed, the vector scales
+    exactly linearly with ``beta``. Reuses :func:`_insitu_core` so the
+    measurement is identical to :func:`insitu_grad_intensity`.
+
+    Returns ``(grad_vec, loss)`` with ``vec`` packed in :func:`mesh.pack` order.
+    """
+    out, cache = mesh.forward(network, x)
+    lam, loss = _intensity_seed(out, target, out_ports)
+    return _insitu_core(network, cache, beta * lam), loss

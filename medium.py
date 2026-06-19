@@ -112,6 +112,39 @@ def colocated_drive(network, x, target_field, beta):
     return -(g_plus - g_minus) / (2.0 * beta)
 
 
+def colocated_drive_task(network, task, beta):
+    """Co-located contrastive forcing (Arm 3b) dispatched on the task kind.
+
+    Wraps :func:`colocated_drive` for both readout types so the training driver
+    need not know whether the task is field- or intensity-based:
+
+    - ``"field"``:  antisymmetric contrastive over
+      :func:`adjoint.insitu_grad_scaled` (the field error/adjoint source).
+    - ``"intensity"``:  antisymmetric contrastive over
+      :func:`adjoint.insitu_grad_intensity_scaled` (the intensity error source,
+      ports given by ``task["out_ports"]``).
+
+    In both cases the medium nets ``drive = -(I(+beta) - I(-beta)) / (2*beta)``,
+    assembled from interference intensities only (no CPU per-element update),
+    aligned with ``-dL/dphi`` in the ``beta->0`` limit. Returns the per-shifter
+    forcing vector packed in :func:`mesh.pack` order.
+    """
+    kind = task["kind"]
+    if kind == "field":
+        g_plus, _ = _adjoint.insitu_grad_scaled(
+            network, task["x"], task["field_target"], beta=+beta)
+        g_minus, _ = _adjoint.insitu_grad_scaled(
+            network, task["x"], task["field_target"], beta=-beta)
+    elif kind == "intensity":
+        g_plus, _ = _adjoint.insitu_grad_intensity_scaled(
+            network, task["x"], task["target"], task["out_ports"], beta=+beta)
+        g_minus, _ = _adjoint.insitu_grad_intensity_scaled(
+            network, task["x"], task["target"], task["out_ports"], beta=-beta)
+    else:
+        raise ValueError(f"colocated_drive_task: unknown task kind {kind!r}")
+    return -(g_plus - g_minus) / (2.0 * beta)
+
+
 def naive_drive(network, x):
     """Unsupervised naive forcing (Arm 3a control) -- no task/error signal.
 

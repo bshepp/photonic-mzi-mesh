@@ -69,3 +69,15 @@ def test_insitu_grad_matches_finite_diff_nonlinear():
     g_is, _ = adjoint.insitu_grad(net, t["x"], t["field_target"], kind="field")
     g_fd = adjoint.finite_diff_grad(net, t["loss"])
     assert np.allclose(g_is, g_fd, atol=1e-4)
+
+
+def test_insitu_grad_intensity_matches_finite_diff():
+    # The measurable-recipe intensity gradient (in-situ, Arm 2) must equal the
+    # finite-difference ground truth on a parity (intensity-readout) task.
+    rng = np.random.default_rng(40)
+    net = mesh.make_network(N=4, n_blocks=2, nonlin="saturable",
+                            rng=np.random.default_rng(41))
+    t = tasks.parity_task(N=4, n_bits=2, rng=rng)
+    g_is, _ = adjoint.insitu_grad_intensity(net, t["x"], t["target"], t["out_ports"])
+    g_fd = adjoint.finite_diff_grad(net, t["loss"])
+    assert np.allclose(g_is, g_fd, atol=1e-4)
