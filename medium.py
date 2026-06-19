@@ -57,6 +57,10 @@ class Medium:
 
         Then clips result to [N_MIN, N_MAX].
 
+        Note: this REASSIGNS ``self.n`` to a fresh array (it does not mutate in
+        place), so any caller holding a reference to the previous ``self.n`` must
+        copy it if they need the pre-step values.
+
         Parameters
         ----------
         drive : array-like
@@ -87,7 +91,14 @@ def _phase_param_count(network):
 
 
 def colocated_drive(network, x, target_field, beta):
-    """Co-located contrastive forcing (Arm 3b) -- the keystone PASS rule.
+    """Co-located contrastive forcing -- DIAGNOSTIC ONLY (alignment measurement).
+
+    NOTE: this returns a CPU-subtracted ``-(g_plus - g_minus)/(2*beta)`` vector
+    and is used ONLY for the gradient-alignment diagnostic in ``experiment.py``
+    (measuring the drive DIRECTION). The physical training accumulation -- where
+    the medium nets the contrastive difference itself via two opposite-coupling
+    steps -- lives in :func:`training.train_colocated_medium` (spec §3
+    commitment 2). Do not use this for the training write.
 
     The physical two-phase contrastive measurement: inject the error/adjoint
     field at ``+beta`` and at ``-beta`` and let the medium integrate the
@@ -113,7 +124,13 @@ def colocated_drive(network, x, target_field, beta):
 
 
 def colocated_drive_task(network, task, beta):
-    """Co-located contrastive forcing (Arm 3b) dispatched on the task kind.
+    """Co-located contrastive forcing dispatched on the task kind -- DIAGNOSTIC
+    ONLY (alignment measurement; see :func:`colocated_drive`).
+
+    Like :func:`colocated_drive`, this forms the CPU-subtracted drive vector and
+    is used ONLY for the ``experiment.py`` alignment diagnostic. The physical
+    training write nets the contrastive difference in the medium itself (two
+    opposite-coupling steps) in :func:`training.train_colocated_medium`.
 
     Wraps :func:`colocated_drive` for both readout types so the training driver
     need not know whether the task is field- or intensity-based:

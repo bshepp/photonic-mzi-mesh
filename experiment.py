@@ -30,7 +30,7 @@ _CONFIG_ATTRS = ("NOISE_STD", "TAU_DECAY", "N_MIN", "N_MAX", "N_REST")
 # Config patches for the IDEAL medium (clean integrator, non-idealities effectively off).
 _IDEAL_PATCH = {
     "NOISE_STD": 0.0,
-    "TAU_DECAY": 1e12,
+    "TAU_DECAY": 1e12,   # stands in for infinity (no passive decay); finite to avoid div-by-zero
     "N_MIN": -1e6,
     "N_MAX": 1e6,
     "N_REST": 0.0,   # mid-range for the unbounded ideal case

@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 import mesh
 import tasks
 
@@ -6,6 +7,17 @@ import tasks
 def test_mse_loss_zero_on_match():
     out = np.ones((2, 3))
     assert tasks.mse_loss(out, out) == 0.0
+
+
+def test_mse_loss_rejects_complex_input():
+    # Guard against silently truncating the imaginary part (mse_loss is for real
+    # intensities/amplitudes only).
+    real = np.ones((2, 3))
+    cplx = np.ones((2, 3), dtype=complex) * (1 + 1j)
+    with pytest.raises(ValueError):
+        tasks.mse_loss(cplx, real)
+    with pytest.raises(ValueError):
+        tasks.mse_loss(real, cplx)
 
 
 def test_unitary_fit_loss_drops_when_closer():

@@ -43,6 +43,33 @@ def _loss(task, network):
     return float(task["loss"](network))
 
 
+def _contrastive_readings(network, task, beta):
+    """Return the two raw in-situ interference READINGS ``(g_plus, g_minus)`` at
+    ``+beta`` and ``-beta`` for the current ``network``, dispatched on task kind.
+
+    These are the two locally-measurable quadrature-interference vectors (packed
+    in :func:`mesh.pack` order). Crucially this helper does NOT subtract them: the
+    medium nets the contrastive difference physically via two opposite-coupling
+    integration steps in :func:`train_colocated_medium` (spec §3 commitment 2 —
+    "physical subtraction"). Forming ``g_plus - g_minus`` here would be a CPU
+    write and would collapse the verdict from PASS to BOUNDARY.
+    """
+    kind = task["kind"]
+    if kind == "field":
+        g_plus, _ = adjoint.insitu_grad_scaled(
+            network, task["x"], task["field_target"], beta=+beta)
+        g_minus, _ = adjoint.insitu_grad_scaled(
+            network, task["x"], task["field_target"], beta=-beta)
+    elif kind == "intensity":
+        g_plus, _ = adjoint.insitu_grad_intensity_scaled(
+            network, task["x"], task["target"], task["out_ports"], beta=+beta)
+        g_minus, _ = adjoint.insitu_grad_intensity_scaled(
+            network, task["x"], task["target"], task["out_ports"], beta=-beta)
+    else:
+        raise ValueError(f"_contrastive_readings: unknown task kind {kind!r}")
+    return g_plus, g_minus
+
+
 def _finalize(task, network, curve):
     """Assemble the standard return dict, computing accuracy if the task has it."""
     acc = float(task["accuracy"](network)) if "accuracy" in task else None
@@ -106,9 +133,24 @@ def train_colocated_medium(network, task, epochs, eta, beta, audit, rng, naive=F
     ``PHASE_PER_INDEX == 1`` the drive (a phase-gradient) is already in index
     units. Records ``(optical, physical-medium)``.
 
+    For the supervised (non-naive) arm the contrastive ``I_nudged - I_free``
+    difference is netted **by the medium itself**, not by a CPU subtraction (spec
+    §3 commitment 2 — "physical subtraction"): at the CURRENT net we take the two
+    locally-measurable interference readings ``g_plus`` (at ``+beta``) and
+    ``g_minus`` (at ``-beta``) WITHOUT updating between them, then integrate them
+    as TWO separate medium steps with opposite coupling sign::
+
+        med.step(drive = -(eta/(2*beta)) * g_plus  * sat, dt=1.0, rng=rng)
+        med.step(drive = +(eta/(2*beta)) * g_minus * sat, dt=1.0, rng=rng)
+
+    so the index physically accumulates ``-(eta/(2*beta)) * (g_plus - g_minus)``
+    (the saturation gate ``sat`` is re-evaluated before each step). No
+    ``g_plus - g_minus`` vector is ever formed on the CPU; each step records its
+    own ``(optical, physical-medium)`` audit entry, giving ``2*epochs`` entries.
+
     With ``naive=True`` the medium is driven by the unsupervised
-    :func:`medium.naive_drive` (Arm 3a control) instead of the contrastive task
-    drive.
+    :func:`medium.naive_drive` (Arm 3a control) in a SINGLE step per epoch (no
+    contrastive netting, since there is no error signal).
 
     Parameters
     ----------
@@ -134,14 +176,27 @@ def train_colocated_medium(network, task, epochs, eta, beta, audit, rng, naive=F
     for _ in range(epochs):
         net = mesh.unpack(med.phase(), meta)
         loss = _loss(task, net)
-        if naive:
-            drive = medium_mod.naive_drive(net, task["x"])
-        else:
-            drive = medium_mod.colocated_drive_task(net, task, beta)
         # PHASE_PER_INDEX == 1, so the phase-gradient drive is already in index
         # units; the saturation gate limits growth near the period boundary.
-        med.step(drive=eta * drive * med.saturation_factor(), dt=1.0, rng=rng)
-        audit.record("optical", "physical-medium", n_updates=vec.size)
+        if naive:
+            # Arm 3a control: unsupervised drive, a single integration step.
+            drive = medium_mod.naive_drive(net, task["x"])
+            med.step(drive=eta * drive * med.saturation_factor(), dt=1.0, rng=rng)
+            audit.record("optical", "physical-medium", n_updates=vec.size)
+        else:
+            # Arm 3b (spec §3 commitment 2): the medium nets the contrastive
+            # difference PHYSICALLY via two opposite-coupling integration steps.
+            # Both readings are taken at the CURRENT net (no update between them).
+            g_plus, g_minus = _contrastive_readings(net, task, beta)
+            # Step 1: integrate +beta reading with -coupling.
+            med.step(drive=-(eta / (2.0 * beta)) * g_plus * med.saturation_factor(),
+                     dt=1.0, rng=rng)
+            audit.record("optical", "physical-medium", n_updates=vec.size)
+            # Step 2: integrate -beta reading with +coupling (saturation gate
+            # re-evaluated against the index updated by step 1).
+            med.step(drive=+(eta / (2.0 * beta)) * g_minus * med.saturation_factor(),
+                     dt=1.0, rng=rng)
+            audit.record("optical", "physical-medium", n_updates=vec.size)
         curve.append(loss)
     network.blocks[:] = mesh.unpack(med.phase(), meta).blocks
     return _finalize(task, network, curve)

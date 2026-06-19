@@ -1,11 +1,20 @@
-"""Tasks + losses. Losses return floats; loss_grad_wrt_field returns the
-complex cotangent that seeds the adjoint backward pass."""
+"""Tasks + losses. Losses return floats (real intensities/amplitudes only)."""
 import numpy as np
 import mesh
 
 
 def mse_loss(out, target):
-    """Mean squared error between two real arrays of equal shape."""
+    """Mean squared error between two real arrays of equal shape.
+
+    Rejects complex inputs with a ``ValueError`` rather than silently truncating
+    the imaginary part: this loss is for real readouts (intensities / amplitudes)
+    and a complex argument almost always signals a caller bug (e.g. passing a
+    raw field where an intensity was expected).
+    """
+    if np.iscomplexobj(out) or np.iscomplexobj(target):
+        raise ValueError(
+            "mse_loss expects real arrays; got complex input "
+            "(intensities/amplitudes are real -- did you mean |E|^2?)")
     out = np.asarray(out, dtype=float)
     target = np.asarray(target, dtype=float)
     return float(np.mean((out - target) ** 2))
@@ -49,14 +58,6 @@ def regression_task(N, rng, P):
 
     return {"x": x, "A": A, "field_target": field_target,
             "out_ports": np.arange(N), "kind": "field", "loss": loss}
-
-
-def loss_grad_wrt_field(out_field, target_field, kind):
-    """Cotangent dL/dE* for L = mean |E - target|^2 (field) seeding the adjoint."""
-    n = out_field.size
-    if kind == "field":
-        return (out_field - target_field) / n * 2.0
-    raise ValueError(f"unsupported kind {kind!r} in L1")
 
 
 def _bits(n_bits):

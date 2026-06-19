@@ -5,6 +5,25 @@ import tasks
 import audit
 import training
 import config
+import medium as medium_mod
+
+
+class _StepCountingMedium(medium_mod.Medium):
+    """Medium spy that counts ``step`` invocations.
+
+    Used to pin the physical-subtraction commitment (spec §3 commitment 2): the
+    co-located (non-naive) arm must integrate the contrastive difference via TWO
+    opposite-coupling medium steps per epoch, so a regression to a single
+    CPU-subtraction step would change the count and fail the test.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.n_step_calls = 0
+
+    def step(self, *args, **kwargs):
+        self.n_step_calls += 1
+        return super().step(*args, **kwargs)
 
 
 def test_offline_reduces_loss_on_unitary_fit():
@@ -37,6 +56,56 @@ def test_colocated_is_pure_physical_medium():
                                         audit=a, rng=np.random.default_rng(6))
     a.assert_provenance("optical", "physical-medium")
     assert r["loss_curve"][-1] <= r["loss_curve"][0]
+
+
+def test_colocated_medium_accumulates_difference_physically():
+    # Spec §3 commitment 2 (physical subtraction): the supervised co-located arm
+    # must net the contrastive ±β difference IN THE MEDIUM, via two opposite-
+    # coupling integration steps per epoch -- NOT by a single CPU-subtracted
+    # step. Pin the step count so a regression to a CPU subtraction fails here.
+    epochs = 7
+    captured = {}
+
+    def factory(size, n0):
+        spy = _StepCountingMedium(size=size, n0=n0)
+        captured["spy"] = spy
+        return spy
+
+    rng = np.random.default_rng(11)
+    net = mesh.make_network(N=4, n_blocks=1, nonlin="identity", rng=rng)
+    t = tasks.unitary_fit_task(N=4, rng=np.random.default_rng(12))
+    a = audit.Audit()
+    training.train_colocated_medium(net, t, epochs=epochs, eta=0.05, beta=1e-3,
+                                    audit=a, rng=np.random.default_rng(13),
+                                    medium_factory=factory)
+    # Two physical integration events per epoch (one per ±β coupling sign).
+    assert captured["spy"].n_step_calls == 2 * epochs
+    # One audit record per physical step (each records n_updates = n_params), so
+    # the accumulated total is 2 records/epoch worth of params, all pure.
+    n_params = mesh.pack(net)[0].size
+    assert a.total() == 2 * epochs * n_params
+    a.assert_provenance("optical", "physical-medium")
+
+
+def test_colocated_naive_uses_single_step_per_epoch():
+    # The naive (3a) control has no error signal, so it integrates a single
+    # unsupervised step per epoch (no contrastive netting).
+    epochs = 5
+    captured = {}
+
+    def factory(size, n0):
+        spy = _StepCountingMedium(size=size, n0=n0)
+        captured["spy"] = spy
+        return spy
+
+    rng = np.random.default_rng(14)
+    net = mesh.make_network(N=4, n_blocks=1, nonlin="identity", rng=rng)
+    t = tasks.unitary_fit_task(N=4, rng=np.random.default_rng(15))
+    a = audit.Audit()
+    training.train_colocated_medium(net, t, epochs=epochs, eta=0.05, beta=1e-3,
+                                    audit=a, rng=np.random.default_rng(16),
+                                    naive=True, medium_factory=factory)
+    assert captured["spy"].n_step_calls == epochs
 
 
 def test_colocated_intensity_path_reduces_loss_on_parity():
