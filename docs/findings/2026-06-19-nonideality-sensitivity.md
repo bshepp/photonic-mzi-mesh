@@ -63,7 +63,7 @@ Saturation (headroom m) is the most sensitive factor by critical bracket: the in
 to one full period [0, 2π] (m = 1) before the gate breaks, while m = 2 still passes in isolation.
 All other factors share identical or wider critical brackets (decay bracket spans 1 decade more headroom).
 
-Loss at selected saturation magnitudes: m=16 → 8.382e-01 (pass); m=8 → 8.493e-01 (pass); m=4 →
+Loss at selected saturation magnitudes: m=16 → 8.381e-01 (pass); m=8 → 8.493e-01 (pass); m=4 →
 8.756e-01 (pass); m=2 → 9.414e-01 (pass); m=1 → 1.106e+00 (fail).
 
 ---
@@ -106,7 +106,7 @@ most when interacting with all others.
 | configuration | loss | drop from full bundle | passes |
 |---|---|---|---|
 | full bundle | 1.257e+00 | — | False |
-| minus noise | 1.258e+00 | −0.0001 (negligible, within noise) | False |
+| minus noise | 1.257e+00 | −0.0001 (negligible, within noise) | False |
 | minus decay | 1.107e+00 | +0.150 | False |
 | minus saturation | 1.094e+00 | **+0.164** | False |
 
