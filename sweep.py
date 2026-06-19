@@ -143,3 +143,20 @@ def _run_maybe_avg(task, init, patch, epochs, eta, beta, base_seed, n_seeds):
                 "pure": all(pures)}
     r = run_colocated(task, init, patch, epochs, eta, beta, base_seed)
     return {"loss": r["loss"], "spread": 0.0, "pure": r["pure"]}
+
+
+def critical_magnitude(rows):
+    """Return the (last_pass, first_fail) magnitudes bracketing the gate crossing.
+
+    ``rows`` are ordered ideal->worse, each with a boolean ``"passes"``. Returns
+    ``None`` if all rows pass (the factor never breaks the task alone in range),
+    or ``(None, m0)`` if the first (mildest) row already fails. No interpolation:
+    the discrete bracket is the honest resolution of the sweep.
+    """
+    last_pass = None
+    for row in rows:
+        if row["passes"]:
+            last_pass = row["magnitude"]
+        else:
+            return (last_pass, row["magnitude"])
+    return None

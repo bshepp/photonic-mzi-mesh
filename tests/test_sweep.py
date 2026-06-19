@@ -71,3 +71,19 @@ def test_run_maybe_avg_single_vs_seed_averaged():
                                epochs=40, eta=config.ETA, beta=config.BETA,
                                base_seed=7, n_seeds=3)
     assert np.isfinite(sto["loss"]) and sto["spread"] >= 0.0 and sto["pure"] is True
+
+
+def test_critical_magnitude_brackets_crossing():
+    rows = [{"magnitude": m, "passes": p} for m, p in
+            [(16.0, True), (8.0, True), (4.0, True), (2.0, False), (1.0, False)]]
+    assert sweep.critical_magnitude(rows) == (4.0, 2.0)
+
+
+def test_critical_magnitude_none_when_all_pass():
+    rows = [{"magnitude": m, "passes": True} for m in [16.0, 8.0, 4.0]]
+    assert sweep.critical_magnitude(rows) is None
+
+
+def test_critical_magnitude_first_fails():
+    rows = [{"magnitude": 16.0, "passes": False}, {"magnitude": 8.0, "passes": False}]
+    assert sweep.critical_magnitude(rows) == (None, 16.0)
