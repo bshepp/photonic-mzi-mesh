@@ -34,3 +34,27 @@ def test_build_unitary_rejects_wrong_length():
     import pytest
     with pytest.raises(ValueError):
         mesh.build_unitary([0.1, 0.2], [0.3, 0.4], 4)  # N=4 needs 6 phases, not 2
+
+
+def test_block_matrix_unitary_when_sigma_off():
+    rng = np.random.default_rng(1)
+    net = mesh.make_network(N=4, n_blocks=1, nonlin="identity", rng=rng)
+    M = mesh.block_matrix(net.blocks[0], net.N)
+    assert np.allclose(M.conj().T @ M, np.eye(4), atol=1e-10)
+
+
+def test_block_matrix_nonunitary_when_sigma_on():
+    rng = np.random.default_rng(2)
+    net = mesh.make_network(N=4, n_blocks=1, nonlin="identity", rng=rng, use_sigma=True)
+    net.blocks[0].sigma[:] = np.array([0.5, 0.9, 1.0, 0.3])
+    M = mesh.block_matrix(net.blocks[0], net.N)
+    assert not np.allclose(M.conj().T @ M, np.eye(4), atol=1e-3)
+
+
+def test_pack_unpack_roundtrip():
+    rng = np.random.default_rng(3)
+    net = mesh.make_network(N=4, n_blocks=2, nonlin="identity", rng=rng, use_sigma=True)
+    vec, meta = mesh.pack(net)
+    net2 = mesh.unpack(vec, meta)
+    vec2, _ = mesh.pack(net2)
+    assert np.allclose(vec, vec2, atol=1e-12)

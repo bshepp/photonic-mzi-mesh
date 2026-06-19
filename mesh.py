@@ -6,6 +6,7 @@ mesh of N modes and depth N, followed by an output phase screen, giving a
 universal U(N) parameterization (Clements et al., Optica 2016).
 """
 import numpy as np
+from dataclasses import dataclass, field
 
 _BS = (1.0 / np.sqrt(2.0)) * np.array([[1.0, 1.0j], [1.0j, 1.0]], dtype=complex)
 
@@ -41,3 +42,83 @@ def build_unitary(thetas, phis, N, out_phases=None):
     if out_phases is not None:
         U = np.diag(np.exp(1j * np.asarray(out_phases, dtype=float))) @ U
     return U
+
+
+@dataclass
+class Block:
+    """A single photonic block: MZI array + output phases + attenuator + nonlinearity name."""
+    thetas: np.ndarray
+    phis: np.ndarray
+    out_phases: np.ndarray
+    sigma: np.ndarray
+    nonlin: str
+    use_sigma: bool
+
+
+@dataclass
+class Network:
+    """A photonic mesh network: N modes, list of Blocks, input/output port indices."""
+    N: int
+    blocks: list
+    in_ports: np.ndarray
+    out_ports: np.ndarray
+
+
+def make_network(N, n_blocks, nonlin, rng, use_sigma=False):
+    """Construct a Network with n_blocks random blocks, each with N modes."""
+    blocks = []
+    for _ in range(n_blocks):
+        k = n_mzi(N)
+        blocks.append(Block(
+            thetas=rng.uniform(0, 2 * np.pi, k),
+            phis=rng.uniform(0, 2 * np.pi, k),
+            out_phases=rng.uniform(0, 2 * np.pi, N),
+            sigma=np.ones(N),
+            nonlin=nonlin,
+            use_sigma=use_sigma,
+        ))
+    return Network(N=N, blocks=blocks,
+                   in_ports=np.arange(N), out_ports=np.arange(N))
+
+
+def block_matrix(block, N):
+    """Compute the linear transfer matrix of a block: diag(sigma) @ build_unitary(...) when use_sigma=True, else just unitary."""
+    U = build_unitary(block.thetas, block.phis, N, out_phases=block.out_phases)
+    if block.use_sigma:
+        U = np.diag(block.sigma) @ U
+    return U
+
+
+def pack(network):
+    """Pack a Network into a flat vector and metadata dict. Vector order: [thetas, phis, out_phases, (log_sigma)] per block."""
+    vecs, meta = [], {"N": network.N, "blocks": []}
+    for b in network.blocks:
+        parts = [b.thetas, b.phis, b.out_phases]
+        bmeta = {"k": len(b.thetas), "N": network.N,
+                 "nonlin": b.nonlin, "use_sigma": b.use_sigma}
+        if b.use_sigma:
+            parts.append(np.log(b.sigma))
+        vecs.append(np.concatenate(parts))
+        meta["blocks"].append(bmeta)
+    meta["in_ports"] = network.in_ports
+    meta["out_ports"] = network.out_ports
+    return np.concatenate(vecs), meta
+
+
+def unpack(vec, meta):
+    """Unpack a flat vector and metadata dict back into a Network, reconstructing sigma from log if use_sigma=True."""
+    blocks, off = [], 0
+    for bmeta in meta["blocks"]:
+        k, N = bmeta["k"], bmeta["N"]
+        thetas = vec[off:off + k]; off += k
+        phis = vec[off:off + k]; off += k
+        out_phases = vec[off:off + N]; off += N
+        if bmeta["use_sigma"]:
+            sigma = np.exp(vec[off:off + N]); off += N
+        else:
+            sigma = np.ones(N)
+        blocks.append(Block(thetas=thetas.copy(), phis=phis.copy(),
+                            out_phases=out_phases.copy(), sigma=sigma,
+                            nonlin=bmeta["nonlin"], use_sigma=bmeta["use_sigma"]))
+    return Network(N=meta["N"], blocks=blocks,
+                   in_ports=meta["in_ports"], out_ports=meta["out_ports"])
