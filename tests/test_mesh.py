@@ -28,3 +28,9 @@ def test_build_unitary_is_unitary():
     U = mesh.build_unitary(thetas, phis, N, out_phases=out)
     assert U.shape == (N, N)
     assert np.allclose(U.conj().T @ U, np.eye(N), atol=1e-10)
+
+
+def test_build_unitary_rejects_wrong_length():
+    import pytest
+    with pytest.raises(ValueError):
+        mesh.build_unitary([0.1, 0.2], [0.3, 0.4], 4)  # N=4 needs 6 phases, not 2
