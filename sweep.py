@@ -7,6 +7,9 @@ physically-honest recovery (device-spec improvement or a provenance-safe
 eta-anneal schedule). Thresholds are frozen; every co-located run asserts
 ``("optical", "physical-medium")`` purity.
 """
+import json
+import os
+
 import numpy as np
 
 import config
@@ -293,3 +296,93 @@ def attempt_recovery_anneal(task, init, baseline, epochs, eta0, eta1, beta,
             "loss": res["loss"], "pure": res["pure"],
             "verdict": verdict.classify(vin),
             "passes": res["loss"] <= baseline["offline_loss"] * (1.0 + config.TOL_REL)}
+
+
+# Field-readout tasks are the ones under investigation; parity2 is the PASS control.
+_FIELD_TASKS = {"unitary_fit", "regression"}
+
+
+def _baseline_from_ctx(ctx):
+    """Pull the real measured baseline context out of experiment.run_task output."""
+    return dict(offline_loss=ctx["offline_loss"], insitu_loss=ctx["insitu_loss"],
+                colocated_loss=ctx["colocated_loss"],
+                align_sign=ctx["align_sign"], align_rho=ctx["align_rho"])
+
+
+def run_sweep(tasks=("unitary_fit", "regression", "parity2"),
+              epochs=config.EPOCHS, n_seeds=5, N=config.N_MODES):
+    """Run the full sensitivity + recovery study across the task ladder.
+
+    For each task: reuse ``experiment.run_task`` for the headline baseline +
+    alignment (identical matched init / RNG), OAT-sweep every factor, compute
+    critical magnitudes, run leave-one-out, pick the dominant primary factor by
+    LOO impact, then attempt device-spec + eta-anneal recovery (field tasks only).
+    """
+    out = {}
+    for name in tasks:
+        ctx = experiment.run_task(name, np.random.default_rng(0), epochs=epochs, N=N)
+        task, init = _task_and_init(name, np.random.default_rng(0), N=N)
+        off = ctx["offline_loss"]
+
+        factor_sweeps, critical = {}, {}
+        for fname in FACTORS:
+            rows = sweep_factor(task, init, fname, off, epochs, config.ETA,
+                                config.BETA, n_seeds=n_seeds)
+            factor_sweeps[fname] = rows
+            critical[fname] = critical_magnitude(rows)
+
+        loo = leave_one_out(task, init, off, epochs, config.ETA, config.BETA,
+                            n_seeds=n_seeds)
+        # Dominant primary factor = the one whose REMOVAL most reduces loss.
+        full = loo["full_bundle"]["loss"]
+        dominant = max(PRIMARY, key=lambda f: full - loo[f"minus_{f}"]["loss"])
+
+        recovery, recovery_anneal = None, None
+        if name in _FIELD_TASKS:
+            baseline = _baseline_from_ctx(ctx)
+            recovery = attempt_recovery(task, init, dominant, baseline, epochs,
+                                        config.ETA, config.BETA, n_seeds=n_seeds)
+            recovery_anneal = attempt_recovery_anneal(
+                task, init, baseline, epochs, config.ETA, config.ETA / 20.0,
+                config.BETA, n_seeds=n_seeds)
+
+        out[name] = {"verdict": ctx["verdict"], "offline_loss": off,
+                     "factor_sweeps": factor_sweeps, "critical": critical,
+                     "loo": loo, "dominant": dominant,
+                     "recovery": recovery, "recovery_anneal": recovery_anneal}
+    return out
+
+
+def main():
+    """Run the study, print tables, and write results/sweep.json."""
+    out = run_sweep()
+    os.makedirs("results", exist_ok=True)
+    path = os.path.join("results", "sweep.json")
+    with open(path, "w") as fh:
+        json.dump(out, fh, indent=2, default=float)
+    print(f"\nWrote {path}\n")
+
+    for name, r in out.items():
+        print(f"=== {name}  (headline verdict: {r['verdict']}, "
+              f"offline={r['offline_loss']:.3e}) ===")
+        print(f"{'factor':12} {'critical (last_pass -> first_fail)':36} {'dominant?':9}")
+        print("-" * 60)
+        for fname, crit in r["critical"].items():
+            mark = "<<" if fname == r["dominant"] else ""
+            print(f"{fname:12} {str(crit):36} {mark:9}")
+        print(f"\nLOO (full bundle loss={r['loo']['full_bundle']['loss']:.3e}):")
+        for fname in PRIMARY:
+            e = r["loo"][f"minus_{fname}"]
+            print(f"  minus {fname:11} loss={e['loss']:.3e}  passes={e['passes']}")
+        if r["recovery"] is not None:
+            rec = r["recovery"]
+            print(f"\nRecovery (device-spec, dominant={rec['dominant']}): "
+                  f"requirement={rec['requirement']}")
+            ann = r["recovery_anneal"]
+            print(f"Recovery (eta-anneal {ann['eta0']:.3g}->{ann['eta1']:.3g}): "
+                  f"verdict={ann['verdict']} loss={ann['loss']:.3e} passes={ann['passes']}")
+        print()
+
+
+if __name__ == "__main__":
+    main()

@@ -165,3 +165,18 @@ def test_attempt_recovery_anneal_structure_and_purity():
     assert rec["requirement"] == "eta-anneal"
     assert rec["pure"] is True
     assert rec["verdict"] in {"PASS", "BOUNDARY", "FORECLOSE", "AMBIGUOUS"}
+
+
+# ---------------------------------------------------------------------------
+# Task 8: run_sweep orchestration + main()
+# ---------------------------------------------------------------------------
+
+def test_run_sweep_smoke_single_task():
+    out = sweep.run_sweep(tasks=("unitary_fit",), epochs=20, n_seeds=2)
+    r = out["unitary_fit"]
+    assert r["verdict"] in {"PASS", "BOUNDARY", "FORECLOSE", "AMBIGUOUS"}
+    assert "offline_loss" in r
+    assert set(r["factor_sweeps"].keys()) >= set(sweep.PRIMARY)
+    assert set(r["critical"].keys()) >= set(sweep.PRIMARY)
+    assert r["dominant"] in sweep.PRIMARY
+    assert "full_bundle" in r["loo"]
