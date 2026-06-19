@@ -94,14 +94,15 @@ def train_insitu_adjoint(network, task, epochs, eta, beta, audit):
     return _finalize(task, network, curve)
 
 
-def train_colocated_medium(network, task, epochs, eta, beta, audit, rng, naive=False):
+def train_colocated_medium(network, task, epochs, eta, beta, audit, rng, naive=False,
+                           medium_factory=None):
     """Arm 3: optically measured drive integrated by a physical medium.
 
     The phases are NOT written by the CPU: the contrastive optical drive feeds a
-    :class:`medium.Medium`, whose index integrates the update (``Medium.step``)
-    and whose phase is read back into the network each epoch. The medium index is
-    seeded from the network's packed phases wrapped into one period so it can
-    represent the current unitary (``n0 = vec % (2*pi)``); since
+    medium (default :class:`medium.Medium`), whose index integrates the update
+    (``medium.step``) and whose phase is read back into the network each epoch.
+    The medium index is seeded from the network's packed phases wrapped into one
+    period so it can represent the current unitary (``n0 = vec % (2*pi)``); since
     ``PHASE_PER_INDEX == 1`` the drive (a phase-gradient) is already in index
     units. Records ``(optical, physical-medium)``.
 
@@ -109,15 +110,26 @@ def train_colocated_medium(network, task, epochs, eta, beta, audit, rng, naive=F
     :func:`medium.naive_drive` (Arm 3a control) instead of the contrastive task
     drive.
 
+    Parameters
+    ----------
+    medium_factory : callable or None
+        Factory called as ``medium_factory(size=N, n0=vec)`` to construct the
+        medium integrator.  Must duck-type the ``Medium`` seam (``phase()``,
+        ``saturation_factor()``, ``step(drive, dt, rng)``).  Defaults to
+        :class:`medium.Medium`.  Pass ``field_pde.FieldMedium`` to swap in the
+        spatially-resolved PDE backend.
+
     Returns ``{"loss_curve", "final_loss", "final_accuracy"}``.
     """
     if any(b.use_sigma for b in network.blocks):
         raise NotImplementedError(
             "train_colocated_medium does not support use_sigma networks "
             "(the medium index models phases only, not log-sigma attenuators)")
+    if medium_factory is None:
+        medium_factory = medium_mod.Medium
     vec, meta = mesh.pack(network)
     # Seed the index from the current phases wrapped into one period [0, 2*pi).
-    med = medium_mod.Medium(size=vec.size, n0=(vec % (2.0 * np.pi)))
+    med = medium_factory(size=vec.size, n0=(vec % (2.0 * np.pi)))
     curve = []
     for _ in range(epochs):
         net = mesh.unpack(med.phase(), meta)
@@ -129,7 +141,7 @@ def train_colocated_medium(network, task, epochs, eta, beta, audit, rng, naive=F
         # PHASE_PER_INDEX == 1, so the phase-gradient drive is already in index
         # units; the saturation gate limits growth near the period boundary.
         med.step(drive=eta * drive * med.saturation_factor(), dt=1.0, rng=rng)
-        audit.record("optical", "physical-medium", n_updates=med.n.size)
+        audit.record("optical", "physical-medium", n_updates=vec.size)
         curve.append(loss)
     network.blocks[:] = mesh.unpack(med.phase(), meta).blocks
     return _finalize(task, network, curve)
