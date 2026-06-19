@@ -1,6 +1,8 @@
 """Self-adapting photorefractive medium (lumped index per phase shifter)."""
 import numpy as np
 import config
+import mesh as _mesh
+import adjoint as _adjoint
 
 
 class Medium:
@@ -76,3 +78,61 @@ class Medium:
             dn = dn + rng.normal(0.0, config.NOISE_STD, size=self.n.shape)
         self.n = np.clip(self.n + dn * dt, config.N_MIN, config.N_MAX)
         return self.n
+
+
+def _phase_param_count(network):
+    """Number of packed phase-shifter parameters (length of ``mesh.pack`` vec)."""
+    vec, _ = _mesh.pack(network)
+    return vec.size
+
+
+def colocated_drive(network, x, target_field, beta):
+    """Co-located contrastive forcing (Arm 3b) -- the keystone PASS rule.
+
+    The physical two-phase contrastive measurement: inject the error/adjoint
+    field at ``+beta`` and at ``-beta`` and let the medium integrate the
+    quadrature interference each time. Because the two injections couple the
+    index with opposite sign, the medium nets
+
+        drive = -(I(+beta) - I(-beta)) / (2 * beta)
+
+    per shifter, where ``I(+-beta) = insitu_grad_scaled(network, x, target,
+    +-beta)`` is the raw integrated interference. The forward field is fixed and
+    the linearized adjoint walk is linear in the cotangent seed, so this
+    antisymmetric difference equals ``-dL/dphi`` exactly here (the ``beta->0``
+    equilibrium-propagation limit). Crucially the result is assembled from
+    interference intensities only -- no CPU computes a per-element update --
+    which the audit records as ``physical-medium``.
+
+    Returns the per-shifter forcing vector packed in :func:`mesh.pack` order,
+    aligned with ``-offline_grad``.
+    """
+    g_plus, _ = _adjoint.insitu_grad_scaled(network, x, target_field, beta=+beta)
+    g_minus, _ = _adjoint.insitu_grad_scaled(network, x, target_field, beta=-beta)
+    return -(g_plus - g_minus) / (2.0 * beta)
+
+
+def naive_drive(network, x):
+    """Unsupervised naive forcing (Arm 3a control) -- no task/error signal.
+
+    Forces each shifter from the local forward intensity ``|E_fwd|^2`` only: the
+    mean intensity of the field entering each block is broadcast uniformly across
+    that block's parameters. With no error field there is no task gradient
+    information, so this drive is ~uncorrelated with the loss gradient (the
+    control that the PASS rule must beat).
+
+    Returns a forcing vector shaped to match the packed parameter vector
+    (:func:`mesh.pack` order).
+    """
+    _, cache = _mesh.forward(network, x)
+    n_params = _phase_param_count(network)
+    drive = np.zeros(n_params)
+    _, meta = _mesh.pack(network)
+    off = 0
+    for bi, bmeta in enumerate(meta["blocks"]):
+        k, N = bmeta["k"], bmeta["N"]
+        block_size = 2 * k + N + (N if bmeta["use_sigma"] else 0)
+        intens = np.mean(np.abs(cache[bi]["psi_in"]) ** 2)
+        drive[off:off + block_size] = intens
+        off += block_size
+    return drive

@@ -282,3 +282,25 @@ def insitu_grad(network, x, target_field, kind="field"):
     loss = float(np.mean(np.abs(out - target_field) ** 2))
     lam = (out - target_field) * 2.0 / out.size
     return _insitu_core(network, cache, lam), loss
+
+
+def insitu_grad_scaled(network, x, target_field, beta):
+    """Same measurement as :func:`insitu_grad`, but the output cotangent (the
+    injected error/adjoint source) is scaled by ``beta`` before the reverse walk.
+
+    This is the building block of the co-located contrastive drive (Arm 3b): the
+    physical medium injects the error field at strength ``beta`` and integrates
+    the resulting quadrature interference. Returns the *raw* per-parameter
+    interference vector (packed in :func:`mesh.pack` order) -- NOT yet divided by
+    ``beta``. Because the forward field is fixed and the linearized adjoint walk
+    is linear in the seeded cotangent ``lam``, the returned vector scales exactly
+    linearly with ``beta`` (so ``+beta`` and ``-beta`` injections couple the
+    index with opposite sign). Reuses :func:`_insitu_core` so the measurement is
+    identical to :func:`insitu_grad`.
+
+    Returns ``(vec, loss)`` with ``vec`` packed in ``mesh.pack`` order.
+    """
+    out, cache = mesh.forward(network, x)
+    loss = float(np.mean(np.abs(out - target_field) ** 2))
+    lam = beta * (out - target_field) * 2.0 / out.size
+    return _insitu_core(network, cache, lam), loss

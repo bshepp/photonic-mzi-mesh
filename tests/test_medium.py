@@ -1,5 +1,8 @@
 import numpy as np
 import config
+import mesh
+import tasks
+import adjoint
 import medium
 
 
@@ -34,3 +37,29 @@ def test_rate_is_bounded():
     before = m.n.copy()
     m.step(drive=np.array([1e9]), dt=1.0, rng=rng)
     assert abs(m.n[0] - before[0]) <= config.DN_MAX / config.TAU + 1e-9
+
+
+def _pearson(a, b):
+    a = a - a.mean(); b = b - b.mean()
+    return float((a @ b) / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-30))
+
+
+def test_colocated_drive_aligns_with_negative_gradient_as_beta_small():
+    rng = np.random.default_rng(0)
+    net = mesh.make_network(N=4, n_blocks=1, nonlin="identity", rng=rng)
+    t = tasks.unitary_fit_task(N=4, rng=np.random.default_rng(1))
+    g, _ = adjoint.offline_grad(net, t["x"], t["field_target"], kind="field")
+    drive = medium.colocated_drive(net, t["x"], t["field_target"], beta=1e-4)
+    sign_match = np.mean(np.sign(drive) == np.sign(-g))
+    assert sign_match >= 0.95
+    assert _pearson(drive, -g) >= 0.9
+
+
+def test_naive_drive_does_not_align_with_gradient():
+    rng = np.random.default_rng(2)
+    net = mesh.make_network(N=4, n_blocks=1, nonlin="identity", rng=rng)
+    t = tasks.unitary_fit_task(N=4, rng=np.random.default_rng(3))
+    g, _ = adjoint.offline_grad(net, t["x"], t["field_target"], kind="field")
+    drive = medium.naive_drive(net, t["x"])
+    # naive (unsupervised) drive should be ~uncorrelated with the task gradient
+    assert _pearson(drive, -g) < 0.5
