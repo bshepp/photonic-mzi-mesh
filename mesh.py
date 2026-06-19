@@ -7,6 +7,7 @@ universal U(N) parameterization (Clements et al., Optica 2016).
 """
 import numpy as np
 from dataclasses import dataclass
+import nonlinearity as _nl
 
 _BS = (1.0 / np.sqrt(2.0)) * np.array([[1.0, 1.0j], [1.0j, 1.0]], dtype=complex)
 
@@ -124,3 +125,23 @@ def unpack(vec, meta):
                             nonlin=bmeta["nonlin"], use_sigma=bmeta["use_sigma"]))
     return Network(N=meta["N"], blocks=blocks,
                    in_ports=meta["in_ports"], out_ports=meta["out_ports"])
+
+
+def forward(network, x):
+    """Forward pass through network blocks with cached per-block fields for adjoint."""
+    field = np.asarray(x, dtype=complex)
+    if field.ndim == 1:
+        field = field[:, None]
+    cache = []
+    for b in network.blocks:
+        M = block_matrix(b, network.N)
+        psi_in = field
+        psi_lin = M @ psi_in
+        field = _nl.apply(b.nonlin, psi_lin)
+        cache.append({"psi_in": psi_in, "psi_lin": psi_lin, "M": M})
+    return field, cache
+
+
+def read_intensities(field, out_ports):
+    """Intensity readout at specified output ports: |field[out_ports]|^2."""
+    return np.abs(field[out_ports, :]) ** 2

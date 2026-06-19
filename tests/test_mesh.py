@@ -69,3 +69,31 @@ def test_pack_unpack_roundtrip_no_sigma():
     assert np.allclose(vec, vec2, atol=1e-12)
     # sigma stays all-ones (off) after a round trip
     assert np.allclose(net2.blocks[0].sigma, 1.0)
+
+
+import nonlinearity as nl
+
+
+def test_forward_linear_matches_matrix():
+    rng = np.random.default_rng(5)
+    net = mesh.make_network(N=4, n_blocks=1, nonlin="identity", rng=rng)
+    x = rng.normal(size=(4, 3)) + 1j * rng.normal(size=(4, 3))
+    out, _ = mesh.forward(net, x)
+    M = mesh.block_matrix(net.blocks[0], net.N)
+    assert np.allclose(out, M @ x, atol=1e-10)
+
+
+def test_forward_two_block_nonlinear_runs():
+    rng = np.random.default_rng(6)
+    net = mesh.make_network(N=4, n_blocks=2, nonlin="saturable", rng=rng)
+    x = rng.normal(size=(4, 2)) + 1j * rng.normal(size=(4, 2))
+    out, cache = mesh.forward(net, x)
+    assert out.shape == (4, 2)
+    assert len(cache) == 2
+    assert "psi_in" in cache[0] and "psi_lin" in cache[0]
+
+
+def test_read_intensities():
+    field = np.array([[3 + 4j], [0 + 0j]])
+    I = mesh.read_intensities(field, np.array([0, 1]))
+    assert np.allclose(I[:, 0], [25.0, 0.0])
