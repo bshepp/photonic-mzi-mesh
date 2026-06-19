@@ -1,5 +1,8 @@
 # Findings — 2026-06-18 — Initial Verdict: Co-Located Adaptation on MZI Mesh
 
+> **Follow-up:** the AMBIGUOUS field-readout verdicts are decomposed and (attempted-)recovered in
+> [`2026-06-19-nonideality-sensitivity.md`](2026-06-19-nonideality-sensitivity.md).
+
 ## Observed
 
 Experiment run: `python experiment.py` (full task ladder, all three arms + naive control).
