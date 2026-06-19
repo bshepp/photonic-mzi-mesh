@@ -145,6 +145,24 @@ def _run_maybe_avg(task, init, patch, epochs, eta, beta, base_seed, n_seeds):
     return {"loss": r["loss"], "spread": 0.0, "pure": r["pure"]}
 
 
+def sweep_factor(task, init, name, offline_loss, epochs, eta, beta,
+                 n_seeds=5, base_seed=7):
+    """OAT sweep of one ``name`` factor over its magnitudes (ideal->worse).
+
+    Holds every other knob at its ideal value (via ``factor_patch``). Averages
+    medium seeds when the magnitude turns noise on. ``passes`` is measured
+    against the frozen tolerance gate.
+    """
+    gate = offline_loss * (1.0 + config.TOL_REL)
+    rows = []
+    for mag in FACTORS[name]["magnitudes"]:
+        res = _run_maybe_avg(task, init, factor_patch(name, mag),
+                             epochs, eta, beta, base_seed, n_seeds)
+        rows.append({"magnitude": mag, "loss": res["loss"], "spread": res["spread"],
+                     "pure": res["pure"], "passes": res["loss"] <= gate})
+    return rows
+
+
 def critical_magnitude(rows):
     """Return the (last_pass, first_fail) magnitudes bracketing the gate crossing.
 

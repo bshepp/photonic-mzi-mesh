@@ -87,3 +87,24 @@ def test_critical_magnitude_none_when_all_pass():
 def test_critical_magnitude_first_fails():
     rows = [{"magnitude": 16.0, "passes": False}, {"magnitude": 8.0, "passes": False}]
     assert sweep.critical_magnitude(rows) == (None, 16.0)
+
+
+def test_sweep_factor_saturation_degrades_field_task():
+    task, init = sweep._task_and_init("unitary_fit", np.random.default_rng(0))
+    off = sweep.offline_baseline(task, init, epochs=150, eta=config.ETA)
+    rows = sweep.sweep_factor(task, init, "saturation", off,
+                              epochs=150, eta=config.ETA, beta=config.BETA)
+    assert [r["magnitude"] for r in rows] == sweep.FACTORS["saturation"]["magnitudes"]
+    assert rows[0]["passes"] is True                     # ample headroom -> within gate
+    assert rows[-1]["loss"] >= rows[0]["loss"] - 1e-9    # tighter headroom is no better
+    assert all(r["pure"] for r in rows)
+
+
+def test_sweep_factor_noise_rows_well_formed():
+    task, init = sweep._task_and_init("regression", np.random.default_rng(0))
+    off = sweep.offline_baseline(task, init, epochs=60, eta=config.ETA)
+    rows = sweep.sweep_factor(task, init, "noise", off, epochs=60,
+                              eta=config.ETA, beta=config.BETA, n_seeds=3)
+    assert [r["magnitude"] for r in rows] == sweep.FACTORS["noise"]["magnitudes"]
+    assert all(np.isfinite(r["loss"]) and r["spread"] >= 0.0 for r in rows)
+    assert isinstance(rows[0]["passes"], bool)
