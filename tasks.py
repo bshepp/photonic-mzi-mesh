@@ -151,5 +151,6 @@ def multiclass_task(N, n_classes, rng, P):
         I = mesh.read_intensities(out, out_ports)
         return float(np.mean(I.argmax(axis=0) == labels))
 
-    return {"x": x, "labels": labels, "onehot": onehot, "out_ports": out_ports,
+    return {"x": x, "labels": labels, "onehot": onehot, "target": onehot,
+            "out_ports": out_ports,
             "kind": "intensity", "loss": loss, "accuracy": accuracy}

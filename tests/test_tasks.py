@@ -44,3 +44,14 @@ def test_parity_untrained_accuracy_is_chance_ish():
                             rng=np.random.default_rng(3))
     t = tasks.parity_task(N=4, n_bits=2, rng=rng)
     assert 0.0 <= t["accuracy"](net) <= 1.0
+
+
+def test_multiclass_intensity_grad_matches_finite_diff():
+    import adjoint
+    rng = np.random.default_rng(5)
+    net = mesh.make_network(N=4, n_blocks=2, nonlin="saturable",
+                            rng=np.random.default_rng(6))
+    t = tasks.multiclass_task(N=4, n_classes=3, rng=rng, P=8)
+    g_adj, _ = adjoint.offline_grad_intensity(net, t["x"], t["target"], t["out_ports"])
+    g_fd = adjoint.finite_diff_grad(net, t["loss"])
+    assert np.allclose(g_adj, g_fd, atol=1e-4)
