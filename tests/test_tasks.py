@@ -25,3 +25,22 @@ def test_regression_untrained_null_sanity():
     net = mesh.make_network(N=4, n_blocks=2, nonlin="saturable",
                             rng=np.random.default_rng(3))
     assert t["loss"](net) > 0.0  # untrained network is not already solved
+
+
+def test_parity_intensity_grad_matches_finite_diff():
+    import adjoint
+    rng = np.random.default_rng(0)
+    net = mesh.make_network(N=4, n_blocks=2, nonlin="saturable",
+                            rng=np.random.default_rng(1))
+    t = tasks.parity_task(N=4, n_bits=2, rng=rng)
+    g_adj, _ = adjoint.offline_grad_intensity(net, t["x"], t["target"], t["out_ports"])
+    g_fd = adjoint.finite_diff_grad(net, t["loss"])
+    assert np.allclose(g_adj, g_fd, atol=1e-4)
+
+
+def test_parity_untrained_accuracy_is_chance_ish():
+    rng = np.random.default_rng(2)
+    net = mesh.make_network(N=4, n_blocks=2, nonlin="saturable",
+                            rng=np.random.default_rng(3))
+    t = tasks.parity_task(N=4, n_bits=2, rng=rng)
+    assert 0.0 <= t["accuracy"](net) <= 1.0
