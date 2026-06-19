@@ -170,5 +170,8 @@ adds no new gradient math.
 
 - The `field_pde.FieldMedium` backend (separate thread).
 - The `U·Σ·V†` attenuator path.
-- Any change to `verdict.py`, `config.py` defaults, or the three training arms.
+- Any change to `verdict.py` or `config.py` defaults, or any *semantic/provenance* change to the three
+  training arms. (A backward-compatible optional `eta_schedule` argument on `train_colocated_medium`,
+  defaulting to current scalar behavior, is permitted solely to realize the §3.4 η-anneal lever; it scales
+  the drive magnitude per epoch and changes no `gradient_source × write_mechanism` tag and no step count.)
 - Full factorial / response-surface modeling (OAT + LOO is the agreed resolution).
