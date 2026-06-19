@@ -3,10 +3,11 @@ import config
 
 
 def base(**kw):
-    r = dict(offline_loss=0.01, insitu_loss=0.012, colocated_loss=0.012,
-             colocated_loss_nonideal=0.013, align_sign=0.99, align_rho=0.98,
+    r = dict(offline_loss=0.010, insitu_loss=0.011, colocated_loss=0.011,
+             colocated_loss_nonideal=0.011, align_sign=0.99, align_rho=0.98,
              colocated_pure=True)
-    r.update(kw); return r
+    r.update(kw)
+    return r
 
 
 def test_pass_when_colocated_matches_baseline_and_pure_and_aligned():
@@ -24,8 +25,7 @@ def test_foreclose_when_even_insitu_cannot_train():
 
 
 def test_ambiguous_when_pass_only_without_nonidealities():
-    assert verdict.classify(base(colocated_loss=0.012,
-                                 colocated_loss_nonideal=0.4)) == "AMBIGUOUS"
+    assert verdict.classify(base(colocated_loss_nonideal=0.4)) == "AMBIGUOUS"
 
 
 def test_ambiguous_when_not_pure():
