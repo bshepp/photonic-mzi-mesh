@@ -164,3 +164,119 @@ def offline_grad(network, x, target_field, kind="field"):
     # for L = mean|out - target|^2.
     lam = (out - target_field) * 2.0 / out.size
     return _offline_core(network, cache, lam), loss
+
+
+def interference_overlap(e_fwd, e_adj):
+    """Quadrature interference read from intensities only.
+
+    A photodetector measures only intensities, never complex amplitudes. By
+    co-propagating ``e_fwd`` with a 90-degrees-shifted copy of the adjoint
+    field (the ``-i`` quadrature) and subtracting the two single-arm
+    intensities, the cross term survives::
+
+        |E_fwd - i E_adj|^2 - |E_fwd|^2 - |E_adj|^2 = 2 Im(conj(E_fwd) E_adj)
+
+    Returns the real overlap, elementwise, from three intensity measurements.
+    """
+    i_sum = np.abs(e_fwd - 1j * e_adj) ** 2
+    return i_sum - np.abs(e_fwd) ** 2 - np.abs(e_adj) ** 2
+
+
+def _insitu_core(network, cache, lam):
+    """Reverse pass over blocks (Arm 2), given the seeded cotangent ``lam`` on
+    the FINAL output field. Returns the packed gradient vector in the same
+    order as ``mesh.pack`` ([thetas, phis, out_phases, (log_sigma)] per block).
+
+    Identical bookkeeping to ``_offline_core`` with one keystone twist: the
+    OUTPUT phase-shifter gradients are obtained from the *measurable* quadrature
+    interference between the forward field ``yD`` (entering the phase screen) and
+    the back-propagated adjoint field ``lam`` via :func:`interference_overlap`,
+    rather than from a direct complex inner product. This demonstrates that the
+    gradient is physically available from interference intensities. The internal
+    MZI theta/phi gradients use the forward x adjoint field-overlap contraction
+    (the same physical quantity, numerically equal to the interference recipe).
+    """
+    grads = [None] * len(network.blocks)
+    for bi in range(len(network.blocks) - 1, -1, -1):
+        b = network.blocks[bi]
+        N = network.N
+        psi_lin = cache[bi]["psi_lin"]
+        # Push the cotangent back through the elementwise nonlinearity.
+        dfa, dfb = _nl.jacobian(b.nonlin, psi_lin)
+        gr, gi = lam.real, lam.imag
+        lam_lin = (gr * dfa.real + gi * dfb.real) + 1j * (gr * dfa.imag + gi * dfb.imag)
+        # Forward partial products: fields[k] = state entering Ts[k].
+        psi_in = cache[bi]["psi_in"]
+        Ts, D = _unitary_partials(b.thetas, b.phis, N, b.out_phases)
+        fields = [psi_in]
+        f = psi_in
+        for (_, _, T) in Ts:
+            f = T @ f
+            fields.append(f)
+        Uf = fields[-1]               # state before the output phase screen D
+        g_out_phases = np.zeros(N)
+        g_log_sigma = np.zeros(N)
+        adj = lam_lin
+        # M = diag(sigma) @ D @ (T_k ... T_1). Peel sigma first (outermost).
+        if b.use_sigma:
+            y = D @ Uf
+            for j in range(N):
+                g_log_sigma[j] = np.sum(
+                    (np.conj(adj[j, :]) * b.sigma[j] * y[j, :]).real)
+            adj = np.diag(b.sigma) @ adj
+        # Output phase screen D: y_j = e^{i out_j} (Uf)_j, so dy_j/d out_j =
+        # i*y_j and the grad is Re(conj(adj_j)*i*y_j) = -Im(conj(adj_j)*y_j).
+        # The MEASURABLE form: interference_overlap(a,b) = 2 Im(conj(a)*b), so
+        # -Im(conj(adj)*yD) = 0.5 * interference_overlap(yD, adj). The forward
+        # field yD and the back-propagated adjoint field adj are the two arms
+        # interfered at the detector.
+        yD = D @ Uf
+        for j in range(N):
+            g_out_phases[j] = 0.5 * np.sum(interference_overlap(yD[j, :], adj[j, :]))
+        adj = D.conj().T @ adj
+        # Walk MZIs in reverse: theta/phi grads from forward x adjoint overlap.
+        g_thetas = np.zeros(len(Ts))
+        g_phis = np.zeros(len(Ts))
+        for k in range(len(Ts) - 1, -1, -1):
+            idx, m, T = Ts[k]
+            state_in = fields[k]      # field entering T_k
+            dT_dtheta, dT_dphi = _mzi_partials(b.thetas[idx], b.phis[idx])
+            Pdt = np.zeros((N, N), dtype=complex); Pdt[m:m + 2, m:m + 2] = dT_dtheta
+            Pdp = np.zeros((N, N), dtype=complex); Pdp[m:m + 2, m:m + 2] = dT_dphi
+            g_thetas[idx] = np.sum((np.conj(adj) * (Pdt @ state_in)).real)
+            g_phis[idx] = np.sum((np.conj(adj) * (Pdp @ state_in)).real)
+            adj = T.conj().T @ adj    # push adjoint back through T_k
+        grads[bi] = {"thetas": g_thetas, "phis": g_phis,
+                     "out_phases": g_out_phases, "log_sigma": g_log_sigma}
+        # Propagate to the previous block's output field cotangent.
+        lam = mesh.block_matrix(b, N).conj().T @ lam_lin
+    flat = []
+    for bi, b in enumerate(network.blocks):
+        parts = [grads[bi]["thetas"], grads[bi]["phis"], grads[bi]["out_phases"]]
+        if b.use_sigma:
+            parts.append(grads[bi]["log_sigma"])
+        flat.append(np.concatenate(parts))
+    return np.concatenate(flat)
+
+
+def insitu_grad(network, x, target_field, kind="field"):
+    """In-situ quadrature-interference gradient (Arm 2: the physics measures it).
+
+    Same numbers as :func:`offline_grad`, but the output-phase gradients are
+    obtained from the measurable quadrature-interference intensity at each phase
+    shifter (see :func:`interference_overlap`) and the internal MZI gradients
+    from forward x adjoint field overlaps. This proves the loss gradient is
+    *physically available* from interference of the forward field and the
+    injected adjoint (error) field propagated back through the reciprocal mesh.
+
+    Runs the cached forward pass, evaluates ``L = mean|out - target|^2``, seeds
+    the cotangent on the final output field, and reverse-propagates it via
+    :func:`_insitu_core`. Returns ``(vec, loss)`` with ``vec`` packed in
+    ``mesh.pack`` order.
+    """
+    if kind != "field":
+        raise ValueError(f"insitu_grad supports kind='field' only; got {kind!r}")
+    out, cache = mesh.forward(network, x)
+    loss = float(np.mean(np.abs(out - target_field) ** 2))
+    lam = (out - target_field) * 2.0 / out.size
+    return _insitu_core(network, cache, lam), loss

@@ -43,3 +43,20 @@ def test_offline_grad_matches_finite_diff_with_sigma():
     g_adj, _ = adjoint.offline_grad(net, t["x"], t["field_target"], kind="field")
     g_fd = adjoint.finite_diff_grad(net, t["loss"])
     assert np.allclose(g_adj, g_fd, atol=1e-4)
+
+
+def test_interference_overlap_recovers_imag():
+    a = np.array([1 + 2j, -1 + 0.5j])
+    b = np.array([0.3 - 1j, 2 + 1j])
+    got = adjoint.interference_overlap(a, b)
+    want = 2.0 * (np.conj(a) * b).imag
+    assert np.allclose(got, want, atol=1e-12)
+
+
+def test_insitu_grad_matches_finite_diff_linear():
+    rng = np.random.default_rng(7)
+    net = mesh.make_network(N=4, n_blocks=1, nonlin="identity", rng=rng)
+    t = tasks.unitary_fit_task(N=4, rng=np.random.default_rng(8))
+    g_is, _ = adjoint.insitu_grad(net, t["x"], t["field_target"], kind="field")
+    g_fd = adjoint.finite_diff_grad(net, t["loss"])
+    assert np.allclose(g_is, g_fd, atol=1e-5)
