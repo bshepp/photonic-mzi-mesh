@@ -2,7 +2,7 @@ import config
 
 
 def test_thresholds_are_high():
-    assert config.TOL_REL <= 0.20
+    assert config.TOL_REL <= 0.15
     assert config.SIGN_MATCH_MIN >= 0.95
     assert config.RHO_MIN >= 0.9
 
