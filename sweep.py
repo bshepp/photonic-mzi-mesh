@@ -11,6 +11,9 @@ import numpy as np
 
 import config
 import experiment
+import mesh
+import training
+import audit as audit_mod
 
 TWO_PI = 2.0 * np.pi
 
@@ -68,3 +71,75 @@ def factor_patch(name, magnitude):
     patch = dict(experiment._IDEAL_PATCH)
     patch.update(FACTORS[name]["override"](magnitude))
     return patch
+
+
+# Snapshot/restore set: experiment._CONFIG_ATTRS plus the two "always-on"
+# non-idealities this study also sweeps (DN_MAX, TAU). Restoring all of them in a
+# finally block guarantees a swept run never leaks mutated config.
+_SWEEP_ATTRS = ("NOISE_STD", "TAU_DECAY", "N_MIN", "N_MAX", "N_REST", "DN_MAX", "TAU")
+
+
+def _snapshot():
+    return {a: getattr(config, a) for a in _SWEEP_ATTRS}
+
+
+def _apply(patch):
+    for a, v in patch.items():
+        setattr(config, a, v)
+
+
+def _fresh(init):
+    """Deep copy of the init network via pack/unpack (matches experiment.run_task)."""
+    return mesh.unpack(*mesh.pack(init))
+
+
+def _task_and_init(name, rng, N=config.N_MODES):
+    """Build a task + its matched init network, mirroring experiment.run_task.
+
+    ``rng`` constructs the task (must match the RNG used to build the headline
+    verdict for comparability); the init is always seeded with rng=123.
+    """
+    task, nonlin, nblocks = experiment._make_task(name, rng, N)
+    init = mesh.make_network(N, nblocks, nonlin, np.random.default_rng(123))
+    return task, init
+
+
+def offline_baseline(task, init, epochs, eta):
+    """Arm-1 (cpu/electronic) final loss — the per-task baseline the gate uses."""
+    a = audit_mod.Audit()
+    r = training.train_offline(_fresh(init), task, epochs, eta, a)
+    return r["final_loss"]
+
+
+def run_colocated(task, init, patch, epochs, eta, beta, rng_seed):
+    """One co-located (Arm 3b) run under config ``patch``.
+
+    The patch is applied around the run and ALWAYS restored (try/finally), so a
+    swept config never leaks even if the run raises. Returns the final loss and
+    whether the run's audit was pure ``("optical", "physical-medium")``.
+    """
+    snap = _snapshot()
+    a = audit_mod.Audit()
+    try:
+        _apply(patch)
+        r = training.train_colocated_medium(
+            _fresh(init), task, epochs, eta, beta, a, np.random.default_rng(rng_seed))
+    finally:
+        _apply(snap)
+    return {"loss": r["final_loss"], "pure": a.is_pure("optical", "physical-medium")}
+
+
+def _run_maybe_avg(task, init, patch, epochs, eta, beta, base_seed, n_seeds):
+    """Run ``run_colocated`` once (deterministic patch) or averaged over
+    ``n_seeds`` medium RNG seeds when the patch turns noise on. Returns mean loss,
+    its std (``spread``), and whether ALL runs were pure."""
+    if patch.get("NOISE_STD", 0.0) > 0.0:
+        losses, pures = [], []
+        for s in range(n_seeds):
+            r = run_colocated(task, init, patch, epochs, eta, beta, base_seed + s)
+            losses.append(r["loss"])
+            pures.append(r["pure"])
+        return {"loss": float(np.mean(losses)), "spread": float(np.std(losses)),
+                "pure": all(pures)}
+    r = run_colocated(task, init, patch, epochs, eta, beta, base_seed)
+    return {"loss": r["loss"], "spread": 0.0, "pure": r["pure"]}

@@ -31,3 +31,43 @@ def test_primary_list_and_stochastic_flag():
     assert sweep.FACTORS["noise"]["stochastic"](1e-3) is True
     assert sweep.FACTORS["noise"]["stochastic"](0.0) is False
     assert sweep.FACTORS["decay"]["stochastic"](1e3) is False
+
+
+def test_ideal_colocated_passes_gate_and_is_pure():
+    task, init = sweep._task_and_init("unitary_fit", np.random.default_rng(0))
+    off = sweep.offline_baseline(task, init, epochs=150, eta=config.ETA)
+    co = sweep.run_colocated(task, init, experiment._IDEAL_PATCH,
+                             epochs=150, eta=config.ETA, beta=config.BETA, rng_seed=7)
+    assert co["pure"] is True
+    # Under the ideal medium the co-located arm reaches the offline baseline
+    # within the (frozen) tolerance gate.
+    assert co["loss"] <= off * (1.0 + config.TOL_REL)
+
+
+def test_run_colocated_restores_config_even_on_error(monkeypatch):
+    before = {a: getattr(config, a) for a in sweep._SWEEP_ATTRS}
+    task, init = sweep._task_and_init("unitary_fit", np.random.default_rng(0))
+
+    def boom(*a, **k):
+        raise RuntimeError("forced")
+
+    monkeypatch.setattr(sweep.training, "train_colocated_medium", boom)
+    with pytest.raises(RuntimeError):
+        sweep.run_colocated(task, init, experiment._NONIDEAL_PATCH,
+                            epochs=5, eta=config.ETA, beta=config.BETA, rng_seed=1)
+    after = {a: getattr(config, a) for a in sweep._SWEEP_ATTRS}
+    assert before == after
+
+
+def test_run_maybe_avg_single_vs_seed_averaged():
+    task, init = sweep._task_and_init("regression", np.random.default_rng(0))
+    # deterministic factor -> single run, spread 0
+    det = sweep._run_maybe_avg(task, init, sweep.factor_patch("saturation", 8.0),
+                               epochs=40, eta=config.ETA, beta=config.BETA,
+                               base_seed=7, n_seeds=3)
+    assert det["spread"] == 0.0
+    # stochastic factor -> averaged, finite, non-negative spread
+    sto = sweep._run_maybe_avg(task, init, sweep.factor_patch("noise", 1e-2),
+                               epochs=40, eta=config.ETA, beta=config.BETA,
+                               base_seed=7, n_seeds=3)
+    assert np.isfinite(sto["loss"]) and sto["spread"] >= 0.0 and sto["pure"] is True
