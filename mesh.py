@@ -54,6 +54,7 @@ class Block:
     sigma: np.ndarray
     nonlin: str
     use_sigma: bool
+    raw_matrix: object = None
 
 
 @dataclass
@@ -84,6 +85,8 @@ def make_network(N, n_blocks, nonlin, rng, use_sigma=False):
 
 def block_matrix(block, N):
     """Compute the linear transfer matrix of a block: diag(sigma) @ build_unitary(...) when use_sigma=True, else just unitary."""
+    if getattr(block, "raw_matrix", None) is not None:
+        return block.raw_matrix
     U = build_unitary(block.thetas, block.phis, N, out_phases=block.out_phases)
     if block.use_sigma:
         U = np.diag(block.sigma) @ U
