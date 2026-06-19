@@ -178,6 +178,8 @@ def sweep_factor(task, init, name, offline_loss, epochs, eta, beta,
 def _minus_factor_patch(name):
     """Full NONIDEAL bundle with one primary factor reset to its ideal value(s)."""
     patch = dict(experiment._NONIDEAL_PATCH)
+    # The magnitude passed to override() is irrelevant here -- we only need the SET
+    # of config keys this factor controls, to reset exactly those keys to ideal.
     for key in FACTORS[name]["override"](FACTORS[name]["magnitudes"][0]).keys():
         patch[key] = experiment._IDEAL_PATCH[key]
     return patch
@@ -257,6 +259,9 @@ def attempt_recovery(task, init, dominant, baseline, epochs, eta, beta,
                    align_rho=baseline["align_rho"],
                    colocated_pure=res["pure"])
         v = verdict.classify(vin)
+        # ``passes`` is a loss-only gate proxy for the table; the load-bearing
+        # outcome is ``verdict`` (which also requires purity + alignment). The
+        # recovery ``requirement`` below gates on verdict == "PASS", not passes.
         passes = res["loss"] <= baseline["offline_loss"] * (1.0 + config.TOL_REL)
         trials.append({"magnitude": mag, "loss": res["loss"], "pure": res["pure"],
                        "verdict": v, "passes": passes})
@@ -283,6 +288,8 @@ def attempt_recovery_anneal(task, init, baseline, epochs, eta0, eta1, beta,
     "verdict", "passes"}``.
     """
     sched = make_anneal(eta0, eta1, epochs)
+    # eta0 is passed in the scalar ``eta`` slot too, but the schedule governs every
+    # epoch (sched(0) == eta0), so the scalar fallback never actually fires here.
     res = _run_maybe_avg(task, init, dict(experiment._NONIDEAL_PATCH),
                          epochs, eta0, beta, base_seed, n_seeds, eta_schedule=sched)
     vin = dict(offline_loss=baseline["offline_loss"],
