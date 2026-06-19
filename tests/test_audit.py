@@ -29,3 +29,9 @@ def test_rejects_unknown_values():
     a = audit.Audit()
     with pytest.raises(ValueError):
         a.record("magic", "physical-medium")
+
+
+def test_rejects_unknown_write_mechanism():
+    a = audit.Audit()
+    with pytest.raises(ValueError):
+        a.record("optical", "laser")  # valid gradient_source, invalid write_mechanism
