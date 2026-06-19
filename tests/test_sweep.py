@@ -130,3 +130,21 @@ def test_leave_one_out_minus_saturation_uses_ideal_bounds():
         patch[k] = experiment._IDEAL_PATCH[k]
     assert patch["N_MAX"] == experiment._IDEAL_PATCH["N_MAX"]
     assert patch["NOISE_STD"] == experiment._NONIDEAL_PATCH["NOISE_STD"]  # others untouched
+
+
+def test_attempt_recovery_structure_purity_and_classification():
+    task, init = sweep._task_and_init("unitary_fit", np.random.default_rng(0))
+    off = sweep.offline_baseline(task, init, epochs=120, eta=config.ETA)
+    baseline = dict(offline_loss=off, insitu_loss=off, colocated_loss=off,
+                    align_sign=1.0, align_rho=1.0)
+    rec = sweep.attempt_recovery(task, init, "saturation", baseline,
+                                 epochs=120, eta=config.ETA, beta=config.BETA)
+    assert rec["dominant"] == "saturation"
+    assert rec["requirement"] is None or rec["requirement"] in sweep.RECOVERY_SEQ["saturation"]
+    assert all(t["pure"] for t in rec["trials"])
+    valid = {"PASS", "BOUNDARY", "FORECLOSE", "AMBIGUOUS"}
+    assert all(t["verdict"] in valid for t in rec["trials"])
+    # If a requirement was found, that trial must actually classify PASS.
+    if rec["requirement"] is not None:
+        hit = [t for t in rec["trials"] if t["magnitude"] == rec["requirement"]][0]
+        assert hit["verdict"] == "PASS"

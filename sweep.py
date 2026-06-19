@@ -14,6 +14,7 @@ import experiment
 import mesh
 import training
 import audit as audit_mod
+import verdict
 
 TWO_PI = 2.0 * np.pi
 
@@ -208,3 +209,46 @@ def critical_magnitude(rows):
         else:
             return (last_pass, row["magnitude"])
     return None
+
+
+# Improving-direction sequences: start from the device value and improve the one
+# dominant factor while the rest of the bundle stays at its device (non-ideal)
+# value. "What must this one knob become for the device to reach PASS?"
+RECOVERY_SEQ = {
+    "saturation": [1.0, 2.0, 4.0, 8.0, 16.0, 32.0],      # more headroom (longer shifter)
+    "noise":      [1e-3, 3e-4, 1e-4, 3e-5, 1e-5, 0.0],   # lower noise floor
+    "decay":      [1e3, 1e4, 1e5, 1e6, 1e9, 1e12],       # longer hold time
+}
+
+
+def attempt_recovery(task, init, dominant, baseline, epochs, eta, beta,
+                     n_seeds=5, base_seed=7):
+    """Improve only the ``dominant`` factor (rest of bundle held at device value)
+    until the run re-classifies to PASS through the UNCHANGED verdict logic.
+
+    This is a device-spec recovery: the requirement is the first magnitude in
+    ``RECOVERY_SEQ[dominant]`` that reaches PASS (or ``None`` if none do in
+    range). The real measured ``baseline`` (offline / insitu / ideal-colocated /
+    alignment) is reused so ``verdict.classify`` runs on honest numbers; only the
+    non-ideal co-located loss is swapped per trial. Thresholds are frozen.
+    """
+    trials = []
+    requirement = None
+    for mag in RECOVERY_SEQ[dominant]:
+        patch = dict(experiment._NONIDEAL_PATCH)
+        patch.update(FACTORS[dominant]["override"](mag))
+        res = _run_maybe_avg(task, init, patch, epochs, eta, beta, base_seed, n_seeds)
+        vin = dict(offline_loss=baseline["offline_loss"],
+                   insitu_loss=baseline["insitu_loss"],
+                   colocated_loss=baseline["colocated_loss"],
+                   colocated_loss_nonideal=res["loss"],
+                   align_sign=baseline["align_sign"],
+                   align_rho=baseline["align_rho"],
+                   colocated_pure=res["pure"])
+        v = verdict.classify(vin)
+        passes = res["loss"] <= baseline["offline_loss"] * (1.0 + config.TOL_REL)
+        trials.append({"magnitude": mag, "loss": res["loss"], "pure": res["pure"],
+                       "verdict": v, "passes": passes})
+        if v == "PASS" and requirement is None:
+            requirement = mag
+    return {"dominant": dominant, "requirement": requirement, "trials": trials}
