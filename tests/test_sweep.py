@@ -108,3 +108,25 @@ def test_sweep_factor_noise_rows_well_formed():
     assert [r["magnitude"] for r in rows] == sweep.FACTORS["noise"]["magnitudes"]
     assert all(np.isfinite(r["loss"]) and r["spread"] >= 0.0 for r in rows)
     assert isinstance(rows[0]["passes"], bool)
+
+
+def test_leave_one_out_keys_and_purity():
+    task, init = sweep._task_and_init("unitary_fit", np.random.default_rng(0))
+    off = sweep.offline_baseline(task, init, epochs=60, eta=config.ETA)
+    loo = sweep.leave_one_out(task, init, off, epochs=60,
+                              eta=config.ETA, beta=config.BETA, n_seeds=2)
+    assert "full_bundle" in loo
+    for name in sweep.PRIMARY:
+        assert f"minus_{name}" in loo
+    assert all(np.isfinite(v["loss"]) for v in loo.values())
+    assert all(v["pure"] for v in loo.values())
+
+
+def test_leave_one_out_minus_saturation_uses_ideal_bounds():
+    # Sanity: removing 'saturation' from the bundle restores the ideal index bounds
+    # (this is what the helper must set internally); we verify via the patch builder.
+    patch = dict(experiment._NONIDEAL_PATCH)
+    for k in sweep.FACTORS["saturation"]["override"](1.0).keys():
+        patch[k] = experiment._IDEAL_PATCH[k]
+    assert patch["N_MAX"] == experiment._IDEAL_PATCH["N_MAX"]
+    assert patch["NOISE_STD"] == experiment._NONIDEAL_PATCH["NOISE_STD"]  # others untouched

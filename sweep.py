@@ -163,6 +163,36 @@ def sweep_factor(task, init, name, offline_loss, epochs, eta, beta,
     return rows
 
 
+def _minus_factor_patch(name):
+    """Full NONIDEAL bundle with one primary factor reset to its ideal value(s)."""
+    patch = dict(experiment._NONIDEAL_PATCH)
+    for key in FACTORS[name]["override"](FACTORS[name]["magnitudes"][0]).keys():
+        patch[key] = experiment._IDEAL_PATCH[key]
+    return patch
+
+
+def leave_one_out(task, init, offline_loss, epochs, eta, beta,
+                  n_seeds=5, base_seed=7):
+    """From the full NONIDEAL bundle, reset each primary factor to ideal in turn.
+
+    OAT (sweep_factor) asks "which factor alone breaks it from clean"; this asks
+    "which factor's removal fixes it from the full bundle". Disagreement is the
+    interaction signal. Returns the full-bundle reference plus one entry per
+    primary factor.
+    """
+    gate = offline_loss * (1.0 + config.TOL_REL)
+
+    def _entry(patch):
+        res = _run_maybe_avg(task, init, patch, epochs, eta, beta, base_seed, n_seeds)
+        return {"loss": res["loss"], "spread": res["spread"],
+                "pure": res["pure"], "passes": res["loss"] <= gate}
+
+    out = {"full_bundle": _entry(dict(experiment._NONIDEAL_PATCH))}
+    for name in PRIMARY:
+        out[f"minus_{name}"] = _entry(_minus_factor_patch(name))
+    return out
+
+
 def critical_magnitude(rows):
     """Return the (last_pass, first_fail) magnitudes bracketing the gate crossing.
 
