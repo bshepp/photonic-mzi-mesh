@@ -6,7 +6,7 @@ mesh of N modes and depth N, followed by an output phase screen, giving a
 universal U(N) parameterization (Clements et al., Optica 2016).
 """
 import numpy as np
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 _BS = (1.0 / np.sqrt(2.0)) * np.array([[1.0, 1.0j], [1.0j, 1.0]], dtype=complex)
 
@@ -97,6 +97,8 @@ def pack(network):
         bmeta = {"k": len(b.thetas), "N": network.N,
                  "nonlin": b.nonlin, "use_sigma": b.use_sigma}
         if b.use_sigma:
+            if np.any(b.sigma <= 0):
+                raise ValueError("pack: sigma must be strictly positive (log-space parameterization)")
             parts.append(np.log(b.sigma))
         vecs.append(np.concatenate(parts))
         meta["blocks"].append(bmeta)

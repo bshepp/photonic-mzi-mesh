@@ -58,3 +58,14 @@ def test_pack_unpack_roundtrip():
     net2 = mesh.unpack(vec, meta)
     vec2, _ = mesh.pack(net2)
     assert np.allclose(vec, vec2, atol=1e-12)
+
+
+def test_pack_unpack_roundtrip_no_sigma():
+    rng = np.random.default_rng(11)
+    net = mesh.make_network(N=4, n_blocks=2, nonlin="identity", rng=rng, use_sigma=False)
+    vec, meta = mesh.pack(net)
+    net2 = mesh.unpack(vec, meta)
+    vec2, _ = mesh.pack(net2)
+    assert np.allclose(vec, vec2, atol=1e-12)
+    # sigma stays all-ones (off) after a round trip
+    assert np.allclose(net2.blocks[0].sigma, 1.0)
