@@ -156,6 +156,8 @@ def offline_grad(network, x, target_field, kind="field"):
 
     Returns ``(vec, loss)`` where ``vec`` is the packed gradient vector.
     """
+    if kind != "field":
+        raise ValueError(f"offline_grad supports kind='field' only; got {kind!r}")
     out, cache = mesh.forward(network, x)
     loss = float(np.mean(np.abs(out - target_field) ** 2))
     # Seed adjoint at output field: lam.real = dL/dRe(out), lam.imag = dL/dIm(out)

@@ -33,3 +33,13 @@ def test_offline_grad_matches_finite_diff_nonlinear():
     g_adj, _ = adjoint.offline_grad(net, t["x"], t["field_target"], kind="field")
     g_fd = adjoint.finite_diff_grad(net, t["loss"])
     assert np.allclose(g_adj, g_fd, atol=1e-4)
+
+
+def test_offline_grad_matches_finite_diff_with_sigma():
+    rng = np.random.default_rng(20)
+    net = mesh.make_network(N=4, n_blocks=1, nonlin="identity", rng=rng, use_sigma=True)
+    net.blocks[0].sigma[:] = rng.uniform(0.4, 1.2, size=4)
+    t = tasks.regression_task(N=4, rng=np.random.default_rng(21), P=4)
+    g_adj, _ = adjoint.offline_grad(net, t["x"], t["field_target"], kind="field")
+    g_fd = adjoint.finite_diff_grad(net, t["loss"])
+    assert np.allclose(g_adj, g_fd, atol=1e-4)
