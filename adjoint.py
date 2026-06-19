@@ -104,6 +104,16 @@ def _block_param_grads(block, psi_in, lam_out_lin):
             "out_phases": g_out_phases, "log_sigma": g_log_sigma}
 
 
+def _nonlin_pushback(name, psi_lin, lam):
+    """Push output cotangent lam back through an elementwise activation to the
+    pre-activation field, via the real chain rule with (df/da, df/db)."""
+    dfa, dfb = _nl.jacobian(name, psi_lin)
+    gr, gi = lam.real, lam.imag
+    cz_re = gr * dfa.real + gi * dfa.imag
+    cz_im = gr * dfb.real + gi * dfb.imag
+    return cz_re + 1j * cz_im
+
+
 def b_input_cotangent(block, psi_in, lam_lin):
     """Cotangent wrt the block input field = M^H lam_lin (real-pairing form)."""
     N = psi_in.shape[0]
@@ -127,13 +137,7 @@ def _offline_core(network, cache, lam):
         b = network.blocks[bi]
         psi_lin = cache[bi]["psi_lin"]
         # Push the cotangent back through the elementwise nonlinearity.
-        # jacobian returns (df/da, df/db) for z = a + i b; with lam carrying
-        # (dL/dRe f, dL/dIm f) the cotangent wrt z is the real chain rule:
-        dfa, dfb = _nl.jacobian(b.nonlin, psi_lin)
-        gr, gi = lam.real, lam.imag
-        cz_re = gr * dfa.real + gi * dfa.imag
-        cz_im = gr * dfb.real + gi * dfb.imag
-        lam_lin = cz_re + 1j * cz_im
+        lam_lin = _nonlin_pushback(b.nonlin, psi_lin, lam)
         grads[bi] = _block_param_grads(b, cache[bi]["psi_in"], lam_lin)
         # Propagate to the previous block's output field cotangent.
         lam = b_input_cotangent(b, cache[bi]["psi_in"], lam_lin)
@@ -202,9 +206,7 @@ def _insitu_core(network, cache, lam):
         N = network.N
         psi_lin = cache[bi]["psi_lin"]
         # Push the cotangent back through the elementwise nonlinearity.
-        dfa, dfb = _nl.jacobian(b.nonlin, psi_lin)
-        gr, gi = lam.real, lam.imag
-        lam_lin = (gr * dfa.real + gi * dfb.real) + 1j * (gr * dfa.imag + gi * dfb.imag)
+        lam_lin = _nonlin_pushback(b.nonlin, psi_lin, lam)
         # Forward partial products: fields[k] = state entering Ts[k].
         psi_in = cache[bi]["psi_in"]
         Ts, D = _unitary_partials(b.thetas, b.phis, N, b.out_phases)

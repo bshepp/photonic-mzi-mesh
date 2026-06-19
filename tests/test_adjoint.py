@@ -60,3 +60,12 @@ def test_insitu_grad_matches_finite_diff_linear():
     g_is, _ = adjoint.insitu_grad(net, t["x"], t["field_target"], kind="field")
     g_fd = adjoint.finite_diff_grad(net, t["loss"])
     assert np.allclose(g_is, g_fd, atol=1e-5)
+
+
+def test_insitu_grad_matches_finite_diff_nonlinear():
+    rng = np.random.default_rng(30)
+    net = mesh.make_network(N=4, n_blocks=2, nonlin="saturable", rng=rng)
+    t = tasks.regression_task(N=4, rng=np.random.default_rng(31), P=4)
+    g_is, _ = adjoint.insitu_grad(net, t["x"], t["field_target"], kind="field")
+    g_fd = adjoint.finite_diff_grad(net, t["loss"])
+    assert np.allclose(g_is, g_fd, atol=1e-4)
