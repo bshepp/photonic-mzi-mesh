@@ -40,7 +40,11 @@ python experiment.py   # runs the task ladder across all arms -> verdict table +
 
 ## Verdict
 
-_(filled in by the findings doc once experiments run)_
+- **parity2: PASS** — co-located medium (optical gradient + physical-medium write) matches offline baseline even under device non-idealities (τ, saturation, noise, decay); sign=0.97, rho=1.00.
+- **unitary_fit: AMBIGUOUS** — gradient alignment is perfect (sign=1.00, rho=1.00) under ideal conditions, but non-idealities degrade loss by 126% beyond offline baseline (outside TOL_REL=0.15 gate).
+- **regression: AMBIGUOUS** — same pattern; ideal co-located loss matches baseline, non-ideal loss exceeds tolerance by 31%.
+
+Full findings (numbers, audit breakdown, provenance): [`docs/findings/2026-06-18-initial-verdict.md`](docs/findings/2026-06-18-initial-verdict.md)
 
 ## Context
 
