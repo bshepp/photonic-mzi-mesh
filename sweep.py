@@ -112,37 +112,45 @@ def offline_baseline(task, init, epochs, eta):
     return r["final_loss"]
 
 
-def run_colocated(task, init, patch, epochs, eta, beta, rng_seed):
+def run_colocated(task, init, patch, epochs, eta, beta, rng_seed, eta_schedule=None):
     """One co-located (Arm 3b) run under config ``patch``.
 
     The patch is applied around the run and ALWAYS restored (try/finally), so a
     swept config never leaks even if the run raises. Returns the final loss and
     whether the run's audit was pure ``("optical", "physical-medium")``.
+    ``eta_schedule`` is an optional per-epoch schedule passed through to
+    :func:`training.train_colocated_medium`; ``None`` (default) uses the scalar ``eta``.
     """
     snap = _snapshot()
     a = audit_mod.Audit()
     try:
         _apply(patch)
         r = training.train_colocated_medium(
-            _fresh(init), task, epochs, eta, beta, a, np.random.default_rng(rng_seed))
+            _fresh(init), task, epochs, eta, beta, a,
+            np.random.default_rng(rng_seed), eta_schedule=eta_schedule)
     finally:
         _apply(snap)
     return {"loss": r["final_loss"], "pure": a.is_pure("optical", "physical-medium")}
 
 
-def _run_maybe_avg(task, init, patch, epochs, eta, beta, base_seed, n_seeds):
+def _run_maybe_avg(task, init, patch, epochs, eta, beta, base_seed, n_seeds,
+                   eta_schedule=None):
     """Run ``run_colocated`` once (deterministic patch) or averaged over
     ``n_seeds`` medium RNG seeds when the patch turns noise on. Returns mean loss,
-    its std (``spread``), and whether ALL runs were pure."""
+    its std (``spread``), and whether ALL runs were pure.
+    ``eta_schedule`` is passed through to each ``run_colocated`` call.
+    """
     if patch.get("NOISE_STD", 0.0) > 0.0:
         losses, pures = [], []
         for s in range(n_seeds):
-            r = run_colocated(task, init, patch, epochs, eta, beta, base_seed + s)
+            r = run_colocated(task, init, patch, epochs, eta, beta, base_seed + s,
+                              eta_schedule=eta_schedule)
             losses.append(r["loss"])
             pures.append(r["pure"])
         return {"loss": float(np.mean(losses)), "spread": float(np.std(losses)),
                 "pure": all(pures)}
-    r = run_colocated(task, init, patch, epochs, eta, beta, base_seed)
+    r = run_colocated(task, init, patch, epochs, eta, beta, base_seed,
+                      eta_schedule=eta_schedule)
     return {"loss": r["loss"], "spread": 0.0, "pure": r["pure"]}
 
 
@@ -252,3 +260,36 @@ def attempt_recovery(task, init, dominant, baseline, epochs, eta, beta,
         if v == "PASS" and requirement is None:
             requirement = mag
     return {"dominant": dominant, "requirement": requirement, "trials": trials}
+
+
+def make_anneal(eta0, eta1, epochs):
+    """Geometric eta anneal: epoch 0 -> eta0, epoch (epochs-1) -> eta1."""
+    span = max(1, epochs - 1)
+    ratio = eta1 / eta0
+    return lambda ep: eta0 * (ratio ** (ep / span))
+
+
+def attempt_recovery_anneal(task, init, baseline, epochs, eta0, eta1, beta,
+                            n_seeds=5, base_seed=7):
+    """Provenance-safe algorithmic recovery: run the FULL non-ideal bundle with a
+    geometric eta anneal (eta is already a CPU-chosen scalar in every arm, so a
+    schedule on it moves no provenance tag). Re-classify through the unchanged
+    verdict logic on honest baseline numbers.
+
+    Returns ``{"requirement": "eta-anneal", "eta0", "eta1", "loss", "pure",
+    "verdict", "passes"}``.
+    """
+    sched = make_anneal(eta0, eta1, epochs)
+    res = _run_maybe_avg(task, init, dict(experiment._NONIDEAL_PATCH),
+                         epochs, eta0, beta, base_seed, n_seeds, eta_schedule=sched)
+    vin = dict(offline_loss=baseline["offline_loss"],
+               insitu_loss=baseline["insitu_loss"],
+               colocated_loss=baseline["colocated_loss"],
+               colocated_loss_nonideal=res["loss"],
+               align_sign=baseline["align_sign"],
+               align_rho=baseline["align_rho"],
+               colocated_pure=res["pure"])
+    return {"requirement": "eta-anneal", "eta0": eta0, "eta1": eta1,
+            "loss": res["loss"], "pure": res["pure"],
+            "verdict": verdict.classify(vin),
+            "passes": res["loss"] <= baseline["offline_loss"] * (1.0 + config.TOL_REL)}

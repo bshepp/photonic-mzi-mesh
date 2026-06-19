@@ -122,7 +122,7 @@ def train_insitu_adjoint(network, task, epochs, eta, beta, audit):
 
 
 def train_colocated_medium(network, task, epochs, eta, beta, audit, rng, naive=False,
-                           medium_factory=None):
+                           medium_factory=None, eta_schedule=None):
     """Arm 3: optically measured drive integrated by a physical medium.
 
     The phases are NOT written by the CPU: the contrastive optical drive feeds a
@@ -160,6 +160,16 @@ def train_colocated_medium(network, task, epochs, eta, beta, audit, rng, naive=F
         ``saturation_factor()``, ``step(drive, dt, rng)``).  Defaults to
         :class:`medium.Medium`.  Pass ``field_pde.FieldMedium`` to swap in the
         spatially-resolved PDE backend.
+    eta_schedule : callable or sequence or None
+        Per-epoch learning rate schedule.  When ``None`` (default), the scalar
+        ``eta`` is used every epoch — byte-for-byte identical to the previous
+        behavior.  When a callable, it is called as ``eta_schedule(ep)`` for
+        epoch index ``ep`` and must return a scalar learning rate.  When a
+        sequence, ``eta_schedule[ep]`` is used.  Both contrastive steps in a
+        supervised epoch use the SAME ``eta_t`` from the schedule; the naive
+        branch also uses ``eta_t``.  Scheduling ``eta`` scales the drive
+        magnitude only — provenance tags and the two-step structure are
+        unchanged.
 
     Returns ``{"loss_curve", "final_loss", "final_accuracy"}``.
     """
@@ -170,10 +180,16 @@ def train_colocated_medium(network, task, epochs, eta, beta, audit, rng, naive=F
     if medium_factory is None:
         medium_factory = medium_mod.Medium
     vec, meta = mesh.pack(network)
+    def _eta_at(ep):
+        # Backward-compatible: None -> the scalar eta (unchanged behavior).
+        if eta_schedule is None:
+            return eta
+        return eta_schedule(ep) if callable(eta_schedule) else eta_schedule[ep]
     # Seed the index from the current phases wrapped into one period [0, 2*pi).
     med = medium_factory(size=vec.size, n0=(vec % (2.0 * np.pi)))
     curve = []
-    for _ in range(epochs):
+    for ep in range(epochs):
+        eta_t = _eta_at(ep)
         net = mesh.unpack(med.phase(), meta)
         loss = _loss(task, net)
         # PHASE_PER_INDEX == 1, so the phase-gradient drive is already in index
@@ -181,7 +197,7 @@ def train_colocated_medium(network, task, epochs, eta, beta, audit, rng, naive=F
         if naive:
             # Arm 3a control: unsupervised drive, a single integration step.
             drive = medium_mod.naive_drive(net, task["x"])
-            med.step(drive=eta * drive * med.saturation_factor(), dt=1.0, rng=rng)
+            med.step(drive=eta_t * drive * med.saturation_factor(), dt=1.0, rng=rng)
             audit.record("optical", "physical-medium", n_updates=vec.size)
         else:
             # Arm 3b (spec §3 commitment 2): the medium nets the contrastive
@@ -189,12 +205,12 @@ def train_colocated_medium(network, task, epochs, eta, beta, audit, rng, naive=F
             # Both readings are taken at the CURRENT net (no update between them).
             g_plus, g_minus = _contrastive_readings(net, task, beta)
             # Step 1: integrate +beta reading with -coupling.
-            med.step(drive=-(eta / (2.0 * beta)) * g_plus * med.saturation_factor(),
+            med.step(drive=-(eta_t / (2.0 * beta)) * g_plus * med.saturation_factor(),
                      dt=1.0, rng=rng)
             audit.record("optical", "physical-medium", n_updates=vec.size)
             # Step 2: integrate -beta reading with +coupling (saturation gate
             # re-evaluated against the index updated by step 1).
-            med.step(drive=+(eta / (2.0 * beta)) * g_minus * med.saturation_factor(),
+            med.step(drive=+(eta_t / (2.0 * beta)) * g_minus * med.saturation_factor(),
                      dt=1.0, rng=rng)
             audit.record("optical", "physical-medium", n_updates=vec.size)
         curve.append(loss)

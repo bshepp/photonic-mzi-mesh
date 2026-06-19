@@ -131,3 +131,36 @@ def test_colocated_medium_rejects_use_sigma():
     with pytest.raises(NotImplementedError):
         training.train_colocated_medium(net, t, epochs=2, eta=0.05, beta=1e-3,
                                         audit=a, rng=np.random.default_rng(97))
+
+
+# ---------------------------------------------------------------------------
+# Task 7: eta_schedule backward-compat + provenance tests
+# ---------------------------------------------------------------------------
+
+def _matched_pair():
+    init = mesh.make_network(4, 1, "identity", np.random.default_rng(123))
+    a = mesh.unpack(*mesh.pack(init))
+    b = mesh.unpack(*mesh.pack(init))
+    return a, b
+
+
+def test_eta_schedule_constant_callable_matches_scalar():
+    task = tasks.unitary_fit_task(4, np.random.default_rng(0))
+    a, b = _matched_pair()
+    r1 = training.train_colocated_medium(a, task, 25, 0.05, 1e-3,
+                                         audit.Audit(), np.random.default_rng(0))
+    r2 = training.train_colocated_medium(b, task, 25, 0.05, 1e-3,
+                                         audit.Audit(), np.random.default_rng(0),
+                                         eta_schedule=lambda ep: 0.05)
+    assert r2["final_loss"] == r1["final_loss"]
+
+
+def test_eta_schedule_keeps_two_step_provenance():
+    task = tasks.unitary_fit_task(4, np.random.default_rng(0))
+    _, b = _matched_pair()
+    au = audit.Audit()
+    training.train_colocated_medium(b, task, 10, 0.05, 1e-3, au,
+                                    np.random.default_rng(0),
+                                    eta_schedule=lambda ep: 0.05 * 0.5 ** ep)
+    assert au.is_pure("optical", "physical-medium")
+    assert au.total() == 2 * 10 * mesh.pack(b)[0].size  # 2 steps/epoch, every shifter

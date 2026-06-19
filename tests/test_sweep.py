@@ -148,3 +148,20 @@ def test_attempt_recovery_structure_purity_and_classification():
     if rec["requirement"] is not None:
         hit = [t for t in rec["trials"] if t["magnitude"] == rec["requirement"]][0]
         assert hit["verdict"] == "PASS"
+
+
+# ---------------------------------------------------------------------------
+# Task 7: eta-anneal recovery tests
+# ---------------------------------------------------------------------------
+
+def test_attempt_recovery_anneal_structure_and_purity():
+    task, init = sweep._task_and_init("regression", np.random.default_rng(0))
+    off = sweep.offline_baseline(task, init, epochs=80, eta=config.ETA)
+    baseline = dict(offline_loss=off, insitu_loss=off, colocated_loss=off,
+                    align_sign=1.0, align_rho=1.0)
+    rec = sweep.attempt_recovery_anneal(task, init, baseline, epochs=80,
+                                        eta0=config.ETA, eta1=config.ETA / 20.0,
+                                        beta=config.BETA, n_seeds=2)
+    assert rec["requirement"] == "eta-anneal"
+    assert rec["pure"] is True
+    assert rec["verdict"] in {"PASS", "BOUNDARY", "FORECLOSE", "AMBIGUOUS"}
