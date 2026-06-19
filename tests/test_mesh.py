@@ -71,9 +71,6 @@ def test_pack_unpack_roundtrip_no_sigma():
     assert np.allclose(net2.blocks[0].sigma, 1.0)
 
 
-import nonlinearity as nl
-
-
 def test_forward_linear_matches_matrix():
     rng = np.random.default_rng(5)
     net = mesh.make_network(N=4, n_blocks=1, nonlin="identity", rng=rng)
@@ -90,7 +87,7 @@ def test_forward_two_block_nonlinear_runs():
     out, cache = mesh.forward(net, x)
     assert out.shape == (4, 2)
     assert len(cache) == 2
-    assert "psi_in" in cache[0] and "psi_lin" in cache[0]
+    assert "psi_in" in cache[0] and "psi_lin" in cache[0] and "M" in cache[0]
 
 
 def test_read_intensities():
