@@ -164,8 +164,9 @@ mesh grows.
 
 ## 6. Components & data flow (summary)
 
-New/changed in `sweep.py`: `_headroom_patch`, `HEADROOM_SEQ`, `attempt_recovery_headroom`, `_run_atom`
-(picklable worker), a parallel-aware `run_sweep` (two-phase), a CLI `main`. New `infra/launch_study.py`,
+New/changed in `sweep.py`: `_headroom_patch`, `HEADROOM_SEQ`, `attempt_recovery_headroom`, the picklable
+per-section job workers (`_baseline_job`/`_factor_job`/`_loo_job`/`_recovery_job`) + `_dispatch`, a
+parallel-aware phased `run_sweep`, a CLI `main`. New `infra/launch_study.py`,
 `infra/userdata.sh`. New tests in `tests/test_sweep.py`. New findings doc. Reused unchanged: everything
 else (`mesh/adjoint/medium/training/experiment/audit/verdict/config/tasks/nonlinearity`).
 

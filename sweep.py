@@ -306,6 +306,8 @@ def attempt_recovery_anneal(task, init, baseline, epochs, eta0, eta1, beta,
             "passes": res["loss"] <= baseline["offline_loss"] * (1.0 + config.TOL_REL)}
 
 
+# Same magnitudes as RECOVERY_SEQ["saturation"], but a distinct sequence by intent:
+# this is the N_REST-FIXED headroom sweep, not the device-spec (N_REST=m*pi) one.
 HEADROOM_SEQ = [1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
 
 
@@ -421,9 +423,10 @@ def _dispatch(func, arglist, nproc):
     The serial path (no Pool) is the local/test default and is deterministic; the
     Pool path is used on the multi-core box. Either way each job reconstructs its
     own task/init and restores config process-locally, so results are identical
-    and order-independent.
+    and order-independent. ``nproc <= 1`` (incl. 0 / negatives) degrades to serial
+    rather than letting ``mp.Pool`` raise a cryptic ValueError.
     """
-    if nproc == 1:
+    if nproc <= 1:
         return [func(*a) for a in arglist]
     with mp.Pool(nproc) as pool:
         return pool.starmap(func, arglist)
