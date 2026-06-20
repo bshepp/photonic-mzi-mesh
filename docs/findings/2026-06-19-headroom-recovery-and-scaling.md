@@ -75,13 +75,25 @@ thereafter. Device-spec requirement: joint τ_decay ≥ ~1e12 (effective infinit
 
 ---
 
-### Regression — no joint probe
+### Regression — joint decay + headroom probe
 
-The `recovery_joint` field for regression is `null` in `results/sweep_scaled.json`: the joint probe
-was scoped to unitary_fit only (its decay-relief residual floor is the saturation term). The LOO and
-clean-headroom data fully characterize regression's **single-factor** foreclosure; the **joint**
-decay+headroom pathway — the one that recovered unitary_fit (below) — is **untested** for regression,
-so the null entry is a deliberate scope choice, not evidence that joint relief would fail here.
+The joint probe (`recovery_joint`) is now run for regression too (it was extended from unitary_fit to
+all field tasks after the single-factor sweep above). It relieves decay (τ_decay → ∞) AND sweeps
+headroom with fixed N_REST = π:
+
+| m (headroom) | loss | verdict | passes gate (9.421e-01) |
+|---|---|---|---|
+| 1 (decay only) | 1.107e+00 | AMBIGUOUS | False |
+| 2 | 9.420e-01 | **PASS** | **True (marginal)** |
+| 4 | 8.754e-01 | PASS | True |
+| 8 | 8.490e-01 | PASS | True |
+| 16 | 8.378e-01 | PASS | True |
+| 32 | 8.327e-01 | PASS | True |
+
+At m=1 (joint, decay-only relief) the loss is 1.107e+00 — identical to the LOO `minus_decay` value
+(decay removed, saturation at device), the expected internal anchor. Relieving both decay and headroom
+jointly **first passes at m=2** (loss 9.4201e-01 vs. gate 9.4210e-01 — a razor-thin ~9e-5 margin) and
+passes comfortably from m=4 (8.754e-01). Joint requirement: τ_decay → ∞ AND m ≥ 2 (robustly m ≥ 4).
 
 ---
 
@@ -97,23 +109,22 @@ term dragged the index toward that distant rest point, degrading convergence. Th
 eliminates this artifact and confirms that widening headroom (correctly parametrized) is uniformly
 beneficial for regression — but insufficient to pass the gate.
 
-### Is regression genuinely foreclosed?
+### Is regression genuinely foreclosed? No — only to single-factor relief.
 
-To every **single-factor** recovery tried, yes. The clean headroom sweep asymptotes near the LOO
-`minus_saturation` bound (1.094e+00) without crossing the 9.421e-01 gate, so removing the saturation
-constraint entirely is not enough; and removing decay alone also fails (LOO `minus_decay` = 1.107e+00,
-and decay-alone OAT at the device value τ_decay = 1e3 is ~1.101e+00 — both above the gate). No
-single-factor relief — headroom, full saturation removal, or decay removal — recovers regression at
-N=4.
+To every **single-factor** recovery, yes: the clean headroom sweep asymptotes near the LOO
+`minus_saturation` bound (1.094e+00) without crossing the 9.421e-01 gate, and removing decay alone
+also fails (LOO `minus_decay` = 1.107e+00; decay-alone OAT at the device value τ_decay = 1e3 is
+~1.101e+00). No single knob — headroom, full saturation removal, or decay removal — recovers
+regression at N=4.
 
-What is **not** settled is whether **joint** decay+headroom relief would recover regression, because
-that probe was scoped to unitary_fit and not run for regression. unitary_fit is a direct cautionary
-precedent: there, decay-alone relief *failed* (residual 2.937e-01) yet joint decay+headroom *passed*
-at m=4 — so individual single-factor LOO failures do **not** imply the joint relief fails. By that
-analogy the regression joint pathway is a genuine open question, not foreclosed by the single-factor
-data here. Honest summary: **regression is foreclosed to every single-factor recovery, but the
-joint-relief pathway that rescued unitary_fit is untested for it** — a worthwhile addition to the
-scaled run.
+But **joint** decay+headroom relief *does* recover it. With decay relieved (τ_decay → ∞) and headroom
+widened (fixed N_REST = π), regression crosses the gate at m=2 (marginally, 9.4201e-01 vs. 9.4210e-01)
+and comfortably from m=4 (8.754e-01). So regression is **not** fundamentally foreclosed: like
+unitary_fit, its full-bundle foreclosure is a current-device-parameter-set limit imposed by decay and
+saturation **jointly**, which two-factor relief lifts. This was the cautionary pattern unitary_fit
+predicted (single-factor LOO failures do not imply joint failure), now confirmed directly for
+regression. The regression margin at m=2 is razor-thin, so the honest device statement is "needs both a
+long hold time and m ≥ 4 headroom for a comfortable pass."
 
 ### Does unitary_fit recover under joint relief? Is the foreclosure current-parameter-set-limited?
 
@@ -126,10 +137,15 @@ that neither factor alone can lift, but that two-factor relief removes. The gate
 achievable for unitary_fit given sufficient decay hold time and index range — the question for the
 AWS scaled run is whether this conclusion holds as N grows.
 
-For regression the same joint-relief pathway has not been tried, so its foreclosure is established
-only against single-factor relief — strictly weaker evidence than unitary_fit's clean recovery.
-Running the joint decay+headroom probe for regression (and seeing whether either result survives
-larger N) are the open questions.
+### Bottom line at N=4: neither field task is fundamentally foreclosed
+
+Both field-readout tasks fail the gate under the full non-ideal bundle and under every *single-factor*
+relief, yet both *recover* under *joint* decay+headroom relief (unitary_fit at m ≥ 4, regression at
+m ≥ 2 marginally / m ≥ 4 comfortably). The field-readout "foreclosure" reported in the prior study is
+therefore a **current-device-parameter-set limit, not a fundamental one**: the co-located
+physical-medium rule reaches the offline baseline whenever the device provides both a long enough hold
+time (large τ_decay) and enough index headroom (large N_MAX) — the two non-idealities bind jointly,
+not separately. The open question is whether this joint-recovery picture survives larger mesh size.
 
 ### Cross-N {6,8} scaling — PENDING AWS run
 
@@ -137,8 +153,10 @@ larger N) are the open questions.
 
 The cross-N scaling study (N ∈ {6, 8}) requires the AWS run defined in `infra/launch_study.py`. The
 local N=4 results establish the clean baseline. Whether:
-- the joint-relief requirement (m ≥ 4 for unitary_fit) scales up or tightens with N,
-- the regression foreclosure persists or deepens at larger mode counts,
+- the joint-relief requirement (unitary_fit m ≥ 4; regression m ≥ 2 marginal / m ≥ 4) tightens or
+  relaxes with N,
+- the joint-recovery picture for both field tasks survives larger mode counts (or whether some task
+  becomes genuinely foreclosed even under joint relief),
 - the parity2 PASS remains robust across N,
 
 are all open questions pending the `results/sweep_scaled.json` AWS entries for keys `"6"` and `"8"`.

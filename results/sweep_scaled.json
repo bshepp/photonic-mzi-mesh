@@ -759,7 +759,55 @@
           }
         ]
       },
-      "recovery_joint": null,
+      "recovery_joint": {
+        "mode": "headroom_fixed_rest+decay",
+        "relieve_decay": true,
+        "requirement": 2.0,
+        "trials": [
+          {
+            "magnitude": 1.0,
+            "loss": 1.1072223027540011,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 2.0,
+            "loss": 0.9420062046226743,
+            "pure": true,
+            "verdict": "PASS",
+            "passes": true
+          },
+          {
+            "magnitude": 4.0,
+            "loss": 0.8754397835328808,
+            "pure": true,
+            "verdict": "PASS",
+            "passes": true
+          },
+          {
+            "magnitude": 8.0,
+            "loss": 0.8490248239108726,
+            "pure": true,
+            "verdict": "PASS",
+            "passes": true
+          },
+          {
+            "magnitude": 16.0,
+            "loss": 0.8378214011951396,
+            "pure": true,
+            "verdict": "PASS",
+            "passes": true
+          },
+          {
+            "magnitude": 32.0,
+            "loss": 0.8327123223945021,
+            "pure": true,
+            "verdict": "PASS",
+            "passes": true
+          }
+        ]
+      },
       "recovery_anneal": {
         "requirement": "eta-anneal",
         "eta0": 0.05,
