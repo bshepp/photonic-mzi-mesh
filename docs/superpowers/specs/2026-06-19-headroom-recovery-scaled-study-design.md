@@ -91,37 +91,44 @@ spawn start method).
 data for the prior nonideality-sensitivity findings doc and must be left intact. The scaled run writes to a
 **distinct** file — `results/sweep_scaled.json` (the CLI default) — and the new findings doc references that.
 
-### 3.2 Parallel architecture (atom granularity, two phases)
+### 3.2 Parallel architecture (job granularity, phased)
 
-Seed-averaged configs dominate the run count, so the parallel unit is **one co-located run** ("atom"), giving
-full core utilization. `run_sweep(tasks, epochs, n_seeds, N, nproc)` becomes:
+The parallel unit is **one `(task, N, section)` job** — a whole factor sweep, a LOO, a baseline, or one
+recovery — not a single co-located run. Rationale: this keeps the existing, already-tested serial helpers
+(`sweep_factor`, `leave_one_out`, `attempt_recovery*`) **unchanged** (each job is a thin picklable wrapper
+that reconstructs its task/init and calls the helper as-is), which makes the parallel==serial determinism
+guarantee trivial. With the `{4,6,8}×3-task` grid there are ~60–70 jobs, enough to saturate a 32-vCPU box;
+the longest single job (a noise factor sweep or a recovery, ~100–120 co-located runs) is the wall-clock
+floor at roughly a minute, which is acceptable for a one-shot study. `run_sweep(tasks, epochs, n_seeds, N,
+nproc)` runs in phases:
 
-- **Phase 1 — baselines (coarse):** run `experiment.run_task(name, default_rng(0), epochs, N)` per task to
-  get the headline `ctx` (offline/insitu/ideal-colocated losses + alignment + verdict). Parallelizable over
-  the few tasks; may stay serial (small relative cost) or use the pool.
-- **Phase 2 — atoms (fine):** build a flat list of atom specs covering every factor-sweep
-  `(factor, magnitude, seed)`, every LOO config, and every recovery trial (device-spec, clean headroom,
-  joint, η-anneal). Dispatch via `Pool.map(_run_atom, specs)` (or serial `map` when `nproc==1`).
-- **Phase 3 — reassembly (serial, cheap):** group atom results back into `factor_sweeps` rows (averaging
-  seeds), `critical`, `loo`, and the recovery dicts; compute `dominant`; package the per-task result and the
-  headline `verdict` from Phase-1 `ctx`.
+- **Phase 1 — baselines:** `experiment.run_task(name, default_rng(0), epochs, N)` per task → headline `ctx`
+  (offline/insitu/ideal-colocated losses + alignment + verdict). Dispatched over the tasks.
+- **Phase 2a — sweeps + LOO:** one `_factor_job` per `(task, factor)` and one `_loo_job` per task. Reassemble
+  `factor_sweeps`, `critical`, `loo`; compute `dominant`.
+- **Phase 2b — recoveries (field tasks):** `_recovery_job`s — device-spec (`dominant`), clean headroom,
+  joint (unitary_fit only), η-anneal. (Phase 2b follows 2a because the device-spec recovery needs
+  `dominant`, which depends on the LOO results.)
+- **Phase 3 — packaging (serial, cheap):** assemble the per-task result dict and the headline `verdict` from
+  Phase-1 `ctx`.
 
-### 3.3 The atom worker (picklable, deterministic)
+### 3.3 The job workers (picklable, deterministic) and dispatch
 
-`_run_atom(spec) -> dict` is a **module-level** function (picklable; safe under Windows `spawn`, which
-re-imports `sweep`). `spec` is a plain dict carrying everything needed: `task_name`, `N`, `epochs`, `eta`,
-`beta`, `patch` (a plain dict of config overrides), `rng_seed`, optional `anneal=(eta0,eta1)` (the η-anneal
-travels as **params, not a closure**; the worker rebuilds `make_anneal` from them), and identifying tags
-(`kind`, `factor`/`mode`, `magnitude`, `seed`, `task_name`) for reassembly. The worker:
-1. reconstructs `task, init = _task_and_init(task_name, np.random.default_rng(0), N)` (deterministic;
-   identical to serial),
-2. snapshots config, `_apply(patch)`, runs `train_colocated_medium` (with the rebuilt schedule if any) in a
-   `try/finally` that always restores config (process-local, so no cross-worker race),
-3. returns `{**tags, "loss": final_loss, "pure": is_pure(...)}`.
+Each job worker is a **module-level** function (picklable; safe under Windows `spawn`, which re-imports
+`sweep`): `_baseline_job(name, epochs, N)`, `_factor_job(name, N, factor, offline_loss, epochs, n_seeds)`,
+`_loo_job(name, N, offline_loss, epochs, n_seeds)`, and `_recovery_job(kind, name, N, baseline, dominant,
+epochs, n_seeds)` (where `kind ∈ {"device","headroom","joint","anneal"}`). Each takes only **picklable
+plain args** (no Network objects, no task dicts with closures), internally calls
+`_task_and_init(name, np.random.default_rng(0), N)` to reconstruct its task/init deterministically (identical
+to serial), and calls the corresponding existing helper unchanged. The η-anneal travels as the helper's
+scalar args (`eta0, eta1`), never a closure.
 
-Determinism: every atom reconstructs its own task/init and applies its own config in its own process, so
-results are **order-independent and identical to the serial path**. `nproc==1` uses the builtin `map` (no
-Pool) — the path tests and local default use.
+A `_dispatch(func, arglist, nproc)` helper runs `[func(*a) for a in arglist]` when `nproc == 1` (the serial
+path — tests and local default) and `pool.starmap(func, arglist)` over a `multiprocessing.Pool(nproc)`
+otherwise. Determinism: every job reconstructs its own task/init and applies its own config (process-local
+snapshot/restore inside the unchanged helpers), so results are **order-independent and identical to the
+serial path** — pinned by a `nproc=2` vs `nproc=1` test. On the box, `OMP_NUM_THREADS=1` (set in
+`userdata.sh`) avoids BLAS/process oversubscription.
 
 ### 3.4 Output
 
