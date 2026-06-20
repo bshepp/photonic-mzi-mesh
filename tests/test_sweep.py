@@ -187,6 +187,23 @@ def test_run_sweep_smoke_single_task():   # REPLACES the existing smoke test of 
     assert r["recovery_anneal"]["requirement"] == "eta-anneal"
 
 
+def test_run_sweep_regression_has_joint_probe():
+    # The joint decay+headroom probe now runs for ALL field tasks, not just unitary_fit.
+    out = sweep.run_sweep(tasks=("regression",), epochs=20, n_seeds=2)
+    r = out["regression"]
+    assert r["recovery_joint"] is not None
+    assert r["recovery_joint"]["mode"] == "headroom_fixed_rest+decay"
+    assert all(t["pure"] for t in r["recovery_joint"]["trials"])
+
+
+def test_parity2_has_no_recovery():
+    # parity2 is the PASS control, not a field task -> no recovery blocks.
+    out = sweep.run_sweep(tasks=("parity2",), epochs=20, n_seeds=2)
+    r = out["parity2"]
+    assert r["recovery"] is None
+    assert r["recovery_joint"] is None
+
+
 def test_run_sweep_parallel_matches_serial():
     serial = sweep.run_sweep(tasks=("unitary_fit",), epochs=8, n_seeds=2, N=4, nproc=1)
     parallel = sweep.run_sweep(tasks=("unitary_fit",), epochs=8, n_seeds=2, N=4, nproc=2)

@@ -440,8 +440,8 @@ def run_sweep(tasks=("unitary_fit", "regression", "parity2"),
     (task, section) granularity while staying byte-identical to the serial path:
     Phase 1 baselines (``experiment.run_task``), Phase 2a factor sweeps + LOO
     (-> critical, dominant), Phase 2b recoveries for the field tasks (device-spec
-    on the dominant factor, clean headroom, joint decay+headroom for unitary_fit,
-    and the eta-anneal), Phase 3 packaging.
+    on the dominant factor, clean headroom, joint decay+headroom, and the
+    eta-anneal), Phase 3 packaging.
     """
     tasks = tuple(tasks)
 
@@ -479,8 +479,10 @@ def run_sweep(tasks=("unitary_fit", "regression", "parity2"),
             rec_args.append(("device", name, N, baseline, dom, epochs, n_seeds))
             rec_args.append(("headroom", name, N, baseline, dom, epochs, n_seeds))
             rec_args.append(("anneal", name, N, baseline, dom, epochs, n_seeds))
-            if name == "unitary_fit":
-                rec_args.append(("joint", name, N, baseline, dom, epochs, n_seeds))
+            # Joint decay+headroom probe for ALL field tasks: tests whether
+            # relieving both dominant contributors recovers a task that no
+            # single-factor relief can (it recovered unitary_fit at N=4).
+            rec_args.append(("joint", name, N, baseline, dom, epochs, n_seeds))
     rec_by = {name: {} for name in tasks}
     for (name, kind, res) in _dispatch(_recovery_job, rec_args, nproc):
         rec_by[name][kind] = res
