@@ -8,6 +8,7 @@ eta-anneal schedule). Thresholds are frozen; every co-located run asserts
 ``("optical", "physical-medium")`` purity.
 """
 import json
+import multiprocessing as mp
 import os
 
 import numpy as np
@@ -371,47 +372,126 @@ def _baseline_from_ctx(ctx):
                 align_sign=ctx["align_sign"], align_rho=ctx["align_rho"])
 
 
-def run_sweep(tasks=("unitary_fit", "regression", "parity2"),
-              epochs=config.EPOCHS, n_seeds=5, N=config.N_MODES):
-    """Run the full sensitivity + recovery study across the task ladder.
+def _baseline_job(name, epochs, N):
+    """Phase-1 job: the headline baseline context for one task (picklable args)."""
+    ctx = experiment.run_task(name, np.random.default_rng(0), epochs=epochs, N=N)
+    return (name, ctx)
 
-    For each task: reuse ``experiment.run_task`` for the headline baseline +
-    alignment (identical matched init / RNG), OAT-sweep every factor, compute
-    critical magnitudes, run leave-one-out, pick the dominant primary factor by
-    LOO impact, then attempt device-spec + eta-anneal recovery (field tasks only).
+
+def _factor_job(name, N, factor, offline_loss, epochs, n_seeds):
+    """Phase-2a job: one OAT factor sweep for one task (reconstructs task/init)."""
+    task, init = _task_and_init(name, np.random.default_rng(0), N=N)
+    rows = sweep_factor(task, init, factor, offline_loss, epochs, config.ETA,
+                        config.BETA, n_seeds=n_seeds)
+    return (name, factor, rows)
+
+
+def _loo_job(name, N, offline_loss, epochs, n_seeds):
+    """Phase-2a job: leave-one-out for one task (reconstructs task/init)."""
+    task, init = _task_and_init(name, np.random.default_rng(0), N=N)
+    loo = leave_one_out(task, init, offline_loss, epochs, config.ETA, config.BETA,
+                        n_seeds=n_seeds)
+    return (name, loo)
+
+
+def _recovery_job(kind, name, N, baseline, dominant, epochs, n_seeds):
+    """Phase-2b job: one recovery for one field task. ``kind`` selects the lever."""
+    task, init = _task_and_init(name, np.random.default_rng(0), N=N)
+    if kind == "device":
+        res = attempt_recovery(task, init, dominant, baseline, epochs,
+                               config.ETA, config.BETA, n_seeds=n_seeds)
+    elif kind == "headroom":
+        res = attempt_recovery_headroom(task, init, baseline, epochs,
+                                        config.ETA, config.BETA, n_seeds=n_seeds)
+    elif kind == "joint":
+        res = attempt_recovery_headroom(task, init, baseline, epochs,
+                                        config.ETA, config.BETA, n_seeds=n_seeds,
+                                        relieve_decay=True)
+    elif kind == "anneal":
+        res = attempt_recovery_anneal(task, init, baseline, epochs, config.ETA,
+                                      config.ETA / 20.0, config.BETA, n_seeds=n_seeds)
+    else:
+        raise ValueError(f"_recovery_job: unknown kind {kind!r}")
+    return (name, kind, res)
+
+
+def _dispatch(func, arglist, nproc):
+    """Run ``func(*args)`` over ``arglist`` serially (nproc==1) or via a Pool.
+
+    The serial path (no Pool) is the local/test default and is deterministic; the
+    Pool path is used on the multi-core box. Either way each job reconstructs its
+    own task/init and restores config process-locally, so results are identical
+    and order-independent.
     """
+    if nproc == 1:
+        return [func(*a) for a in arglist]
+    with mp.Pool(nproc) as pool:
+        return pool.starmap(func, arglist)
+
+
+def run_sweep(tasks=("unitary_fit", "regression", "parity2"),
+              epochs=config.EPOCHS, n_seeds=5, N=config.N_MODES, nproc=1):
+    """Run the full sensitivity + recovery study for one mesh size ``N``.
+
+    Phased so the work parallelizes over ``nproc`` processes at the
+    (task, section) granularity while staying byte-identical to the serial path:
+    Phase 1 baselines (``experiment.run_task``), Phase 2a factor sweeps + LOO
+    (-> critical, dominant), Phase 2b recoveries for the field tasks (device-spec
+    on the dominant factor, clean headroom, joint decay+headroom for unitary_fit,
+    and the eta-anneal), Phase 3 packaging.
+    """
+    tasks = tuple(tasks)
+
+    # Phase 1: baselines
+    ctx_by = {name: ctx for (name, ctx) in
+              _dispatch(_baseline_job, [(name, epochs, N) for name in tasks], nproc)}
+    offline_by = {name: ctx_by[name]["offline_loss"] for name in tasks}
+
+    # Phase 2a: factor sweeps + LOO
+    factor_results = _dispatch(
+        _factor_job,
+        [(name, N, f, offline_by[name], epochs, n_seeds) for name in tasks for f in FACTORS],
+        nproc)
+    loo_results = _dispatch(
+        _loo_job, [(name, N, offline_by[name], epochs, n_seeds) for name in tasks], nproc)
+
+    factor_sweeps = {name: {} for name in tasks}
+    critical = {name: {} for name in tasks}
+    for (name, f, rows) in factor_results:
+        factor_sweeps[name][f] = rows
+        critical[name][f] = critical_magnitude(rows)
+    loo_by = {name: loo for (name, loo) in loo_results}
+    dominant_by = {}
+    for name in tasks:
+        full = loo_by[name]["full_bundle"]["loss"]
+        dominant_by[name] = max(
+            PRIMARY, key=lambda f: full - loo_by[name][f"minus_{f}"]["loss"])
+
+    # Phase 2b: recoveries (field tasks only; device-spec needs the dominant factor)
+    rec_args = []
+    for name in tasks:
+        if name in _FIELD_TASKS:
+            baseline = _baseline_from_ctx(ctx_by[name])
+            dom = dominant_by[name]
+            rec_args.append(("device", name, N, baseline, dom, epochs, n_seeds))
+            rec_args.append(("headroom", name, N, baseline, dom, epochs, n_seeds))
+            rec_args.append(("anneal", name, N, baseline, dom, epochs, n_seeds))
+            if name == "unitary_fit":
+                rec_args.append(("joint", name, N, baseline, dom, epochs, n_seeds))
+    rec_by = {name: {} for name in tasks}
+    for (name, kind, res) in _dispatch(_recovery_job, rec_args, nproc):
+        rec_by[name][kind] = res
+
+    # Phase 3: packaging
     out = {}
     for name in tasks:
-        ctx = experiment.run_task(name, np.random.default_rng(0), epochs=epochs, N=N)
-        task, init = _task_and_init(name, np.random.default_rng(0), N=N)
-        off = ctx["offline_loss"]
-
-        factor_sweeps, critical = {}, {}
-        for fname in FACTORS:
-            rows = sweep_factor(task, init, fname, off, epochs, config.ETA,
-                                config.BETA, n_seeds=n_seeds)
-            factor_sweeps[fname] = rows
-            critical[fname] = critical_magnitude(rows)
-
-        loo = leave_one_out(task, init, off, epochs, config.ETA, config.BETA,
-                            n_seeds=n_seeds)
-        # Dominant primary factor = the one whose REMOVAL most reduces loss.
-        full = loo["full_bundle"]["loss"]
-        dominant = max(PRIMARY, key=lambda f: full - loo[f"minus_{f}"]["loss"])
-
-        recovery, recovery_anneal = None, None
-        if name in _FIELD_TASKS:
-            baseline = _baseline_from_ctx(ctx)
-            recovery = attempt_recovery(task, init, dominant, baseline, epochs,
-                                        config.ETA, config.BETA, n_seeds=n_seeds)
-            recovery_anneal = attempt_recovery_anneal(
-                task, init, baseline, epochs, config.ETA, config.ETA / 20.0,
-                config.BETA, n_seeds=n_seeds)
-
-        out[name] = {"verdict": ctx["verdict"], "offline_loss": off,
-                     "factor_sweeps": factor_sweeps, "critical": critical,
-                     "loo": loo, "dominant": dominant,
-                     "recovery": recovery, "recovery_anneal": recovery_anneal}
+        out[name] = {"verdict": ctx_by[name]["verdict"], "offline_loss": offline_by[name],
+                     "factor_sweeps": factor_sweeps[name], "critical": critical[name],
+                     "loo": loo_by[name], "dominant": dominant_by[name],
+                     "recovery": rec_by[name].get("device"),
+                     "recovery_headroom": rec_by[name].get("headroom"),
+                     "recovery_joint": rec_by[name].get("joint"),
+                     "recovery_anneal": rec_by[name].get("anneal")}
     return out
 
 

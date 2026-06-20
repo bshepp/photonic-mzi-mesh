@@ -171,7 +171,7 @@ def test_attempt_recovery_anneal_structure_and_purity():
 # Task 8: run_sweep orchestration + main()
 # ---------------------------------------------------------------------------
 
-def test_run_sweep_smoke_single_task():
+def test_run_sweep_smoke_single_task():   # REPLACES the existing smoke test of this name
     out = sweep.run_sweep(tasks=("unitary_fit",), epochs=20, n_seeds=2)
     r = out["unitary_fit"]
     assert r["verdict"] in {"PASS", "BOUNDARY", "FORECLOSE", "AMBIGUOUS"}
@@ -180,6 +180,24 @@ def test_run_sweep_smoke_single_task():
     assert set(r["critical"].keys()) >= set(sweep.PRIMARY)
     assert r["dominant"] in sweep.PRIMARY
     assert "full_bundle" in r["loo"]
+    # new recovery modes (unitary_fit is a field task)
+    assert r["recovery"] is not None
+    assert r["recovery_headroom"]["mode"] == "headroom_fixed_rest"
+    assert r["recovery_joint"]["mode"] == "headroom_fixed_rest+decay"
+    assert r["recovery_anneal"]["requirement"] == "eta-anneal"
+
+
+def test_run_sweep_parallel_matches_serial():
+    serial = sweep.run_sweep(tasks=("unitary_fit",), epochs=8, n_seeds=2, N=4, nproc=1)
+    parallel = sweep.run_sweep(tasks=("unitary_fit",), epochs=8, n_seeds=2, N=4, nproc=2)
+    rs, rp = serial["unitary_fit"], parallel["unitary_fit"]
+    for f in sweep.FACTORS:
+        ls = [row["loss"] for row in rs["factor_sweeps"][f]]
+        lp = [row["loss"] for row in rp["factor_sweeps"][f]]
+        assert ls == lp                         # parallel must be bit-identical to serial
+    assert rs["dominant"] == rp["dominant"]
+    for k in rs["loo"]:
+        assert rs["loo"][k]["loss"] == rp["loo"][k]["loss"]
 
 
 # ---------------------------------------------------------------------------
