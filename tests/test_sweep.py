@@ -258,3 +258,18 @@ def test_attempt_recovery_headroom_joint_mode_tag():
     assert rec["mode"] == "headroom_fixed_rest+decay"
     assert rec["relieve_decay"] is True
     assert all(t["pure"] for t in rec["trials"])
+
+
+# ---------------------------------------------------------------------------
+# Task 3: CLI main() + N-grid loop
+# ---------------------------------------------------------------------------
+
+def test_main_cli_smoke(tmp_path):
+    outp = tmp_path / "scaled.json"
+    res = sweep.main(["--modes", "4", "--seeds", "1", "--epochs", "5",
+                      "--nproc", "1", "--out", str(outp)])
+    assert "4" in res
+    assert set(res["4"].keys()) == {"unitary_fit", "regression", "parity2"}
+    import json as _json
+    saved = _json.loads(outp.read_text())
+    assert "4" in saved and "unitary_fit" in saved["4"]

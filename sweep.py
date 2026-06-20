@@ -495,35 +495,54 @@ def run_sweep(tasks=("unitary_fit", "regression", "parity2"),
     return out
 
 
-def main():
-    """Run the study, print tables, and write results/sweep.json."""
-    out = run_sweep()
-    os.makedirs("results", exist_ok=True)
-    path = os.path.join("results", "sweep.json")
-    with open(path, "w") as fh:
-        json.dump(out, fh, indent=2, default=float)
-    print(f"\nWrote {path}\n")
+def _print_summary(out):
+    """Print a compact per-(N, task) verdict / dominant / recovery summary."""
+    for nkey, per_task in out.items():
+        print(f"\n##### N = {nkey} #####")
+        for name, r in per_task.items():
+            print(f"=== {name}  (verdict: {r['verdict']}, offline={r['offline_loss']:.3e}) ===")
+            for fname, crit in r["critical"].items():
+                mark = "<<" if fname == r["dominant"] else ""
+                print(f"  {fname:12} critical={str(crit):28} {mark}")
+            if r.get("recovery") is not None:
+                print(f"  device-spec (dominant={r['recovery']['dominant']}): "
+                      f"requirement={r['recovery']['requirement']}")
+                print(f"  clean-headroom: requirement={r['recovery_headroom']['requirement']}")
+                if r.get("recovery_joint") is not None:
+                    print(f"  joint decay+headroom: "
+                          f"requirement={r['recovery_joint']['requirement']}")
+                ra = r["recovery_anneal"]
+                print(f"  eta-anneal: verdict={ra['verdict']} passes={ra['passes']}")
 
-    for name, r in out.items():
-        print(f"=== {name}  (headline verdict: {r['verdict']}, "
-              f"offline={r['offline_loss']:.3e}) ===")
-        print(f"{'factor':12} {'critical (last_pass -> first_fail)':36} {'dominant?':9}")
-        print("-" * 60)
-        for fname, crit in r["critical"].items():
-            mark = "<<" if fname == r["dominant"] else ""
-            print(f"{fname:12} {str(crit):36} {mark:9}")
-        print(f"\nLOO (full bundle loss={r['loo']['full_bundle']['loss']:.3e}):")
-        for fname in PRIMARY:
-            e = r["loo"][f"minus_{fname}"]
-            print(f"  minus {fname:11} loss={e['loss']:.3e}  passes={e['passes']}")
-        if r["recovery"] is not None:
-            rec = r["recovery"]
-            print(f"\nRecovery (device-spec, dominant={rec['dominant']}): "
-                  f"requirement={rec['requirement']}")
-            ann = r["recovery_anneal"]
-            print(f"Recovery (eta-anneal {ann['eta0']:.3g}->{ann['eta1']:.3g}): "
-                  f"verdict={ann['verdict']} loss={ann['loss']:.3e} passes={ann['passes']}")
-        print()
+
+def main(argv=None):
+    """CLI: run the study over a grid of mesh sizes and dump JSON.
+
+    Mirrors the 03 house pattern (--seeds/--epochs/--nproc/--out) plus --modes
+    (comma-separated N values). Results are keyed by str(N).
+    """
+    import argparse
+    ap = argparse.ArgumentParser(description="Non-ideality sensitivity + recovery sweep")
+    ap.add_argument("--seeds", type=int, default=5)
+    ap.add_argument("--epochs", type=int, default=config.EPOCHS)
+    ap.add_argument("--nproc", type=int, default=int(os.environ.get("NPROC", "1")))
+    ap.add_argument("--modes", default="4", help="comma-separated mesh sizes, e.g. 4,6,8")
+    ap.add_argument("--out", default=os.path.join("results", "sweep_scaled.json"))
+    args = ap.parse_args(argv)
+
+    modes = [int(x) for x in args.modes.split(",") if x.strip()]
+    out = {}
+    for N in modes:
+        print(f"=== N={N} (seeds={args.seeds}, epochs={args.epochs}, "
+              f"nproc={args.nproc}) ===", flush=True)
+        out[str(N)] = run_sweep(epochs=args.epochs, n_seeds=args.seeds, N=N, nproc=args.nproc)
+
+    os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+    with open(args.out, "w") as fh:
+        json.dump(out, fh, indent=2, default=float)
+    print(f"\nWrote {args.out}\n")
+    _print_summary(out)
+    return out
 
 
 if __name__ == "__main__":
