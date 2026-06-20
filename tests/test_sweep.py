@@ -180,3 +180,63 @@ def test_run_sweep_smoke_single_task():
     assert set(r["critical"].keys()) >= set(sweep.PRIMARY)
     assert r["dominant"] in sweep.PRIMARY
     assert "full_bundle" in r["loo"]
+
+
+# ---------------------------------------------------------------------------
+# Task 1: clean (N_REST-decoupled) headroom recovery
+# ---------------------------------------------------------------------------
+
+def test_headroom_patch_holds_rest_fixed():
+    for m in sweep.HEADROOM_SEQ:
+        p = sweep._headroom_patch(m)
+        assert p["N_REST"] == pytest.approx(np.pi)            # decoupled from m
+        assert p["N_MAX"] == pytest.approx(m * 2.0 * np.pi)
+        assert p["N_MIN"] == 0.0
+        # the rest of the bundle stays at device values
+        assert p["NOISE_STD"] == experiment._NONIDEAL_PATCH["NOISE_STD"]
+        assert p["TAU_DECAY"] == experiment._NONIDEAL_PATCH["TAU_DECAY"]
+
+
+def test_headroom_patch_m1_matches_device_saturation_keys():
+    p = sweep._headroom_patch(1.0)
+    assert p["N_MAX"] == pytest.approx(experiment._NONIDEAL_PATCH["N_MAX"])
+    assert p["N_REST"] == pytest.approx(experiment._NONIDEAL_PATCH["N_REST"])
+    assert p["N_MIN"] == experiment._NONIDEAL_PATCH["N_MIN"]
+
+
+def test_headroom_patch_relieve_decay_sets_ideal_decay():
+    p = sweep._headroom_patch(4.0, relieve_decay=True)
+    assert p["TAU_DECAY"] == experiment._IDEAL_PATCH["TAU_DECAY"]
+    assert p["NOISE_STD"] == experiment._NONIDEAL_PATCH["NOISE_STD"]   # noise still device
+    assert p["N_REST"] == pytest.approx(np.pi)
+
+
+def test_attempt_recovery_headroom_structure_and_purity():
+    task, init = sweep._task_and_init("regression", np.random.default_rng(0))
+    off = sweep.offline_baseline(task, init, epochs=80, eta=config.ETA)
+    baseline = dict(offline_loss=off, insitu_loss=off, colocated_loss=off,
+                    align_sign=1.0, align_rho=1.0)
+    rec = sweep.attempt_recovery_headroom(task, init, baseline, epochs=80,
+                                          eta=config.ETA, beta=config.BETA, n_seeds=2)
+    assert rec["mode"] == "headroom_fixed_rest"
+    assert rec["relieve_decay"] is False
+    assert rec["requirement"] is None or rec["requirement"] in sweep.HEADROOM_SEQ
+    assert all(t["pure"] for t in rec["trials"])
+    valid = {"PASS", "BOUNDARY", "FORECLOSE", "AMBIGUOUS"}
+    assert all(t["verdict"] in valid for t in rec["trials"])
+    if rec["requirement"] is not None:
+        hit = [t for t in rec["trials"] if t["magnitude"] == rec["requirement"]][0]
+        assert hit["verdict"] == "PASS"
+
+
+def test_attempt_recovery_headroom_joint_mode_tag():
+    task, init = sweep._task_and_init("unitary_fit", np.random.default_rng(0))
+    off = sweep.offline_baseline(task, init, epochs=60, eta=config.ETA)
+    baseline = dict(offline_loss=off, insitu_loss=off, colocated_loss=off,
+                    align_sign=1.0, align_rho=1.0)
+    rec = sweep.attempt_recovery_headroom(task, init, baseline, epochs=60,
+                                          eta=config.ETA, beta=config.BETA,
+                                          n_seeds=2, relieve_decay=True)
+    assert rec["mode"] == "headroom_fixed_rest+decay"
+    assert rec["relieve_decay"] is True
+    assert all(t["pure"] for t in rec["trials"])

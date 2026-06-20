@@ -305,6 +305,61 @@ def attempt_recovery_anneal(task, init, baseline, epochs, eta0, eta1, beta,
             "passes": res["loss"] <= baseline["offline_loss"] * (1.0 + config.TOL_REL)}
 
 
+HEADROOM_SEQ = [1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
+
+
+def _headroom_patch(m, relieve_decay=False):
+    """Full NONIDEAL bundle widened to headroom ``m`` with the rest point FIXED.
+
+    Unlike ``FACTORS["saturation"]["override"]`` (which couples ``N_REST = m*pi``
+    to the headroom), this holds ``N_REST`` at the device value (pi) and widens
+    only ``N_MAX = m*2*pi`` upward (``N_MIN`` stays 0). That decouples "more
+    headroom" from the passive-decay target -- the confound the prior study
+    flagged. With ``relieve_decay`` it also sets ``TAU_DECAY`` to ideal (the joint
+    decay+headroom probe).
+    """
+    patch = dict(experiment._NONIDEAL_PATCH)
+    patch["N_MIN"] = 0.0
+    patch["N_MAX"] = m * 2.0 * np.pi
+    patch["N_REST"] = np.pi
+    if relieve_decay:
+        patch["TAU_DECAY"] = experiment._IDEAL_PATCH["TAU_DECAY"]
+    return patch
+
+
+def attempt_recovery_headroom(task, init, baseline, epochs, eta, beta,
+                              n_seeds=5, base_seed=7, relieve_decay=False):
+    """Clean headroom recovery: widen N_MAX with N_REST held at the device pi.
+
+    Tests whether saturation relief -- decoupled from the decay target -- recovers
+    a field task. ``relieve_decay=True`` additionally sets decay to ideal (joint
+    decay+headroom probe). Re-classifies through the UNCHANGED ``verdict.classify``
+    on honest ``baseline`` numbers; only the non-ideal co-located loss and purity
+    are swapped per trial. Thresholds frozen.
+    """
+    mode = "headroom_fixed_rest" + ("+decay" if relieve_decay else "")
+    trials = []
+    requirement = None
+    for m in HEADROOM_SEQ:
+        patch = _headroom_patch(m, relieve_decay=relieve_decay)
+        res = _run_maybe_avg(task, init, patch, epochs, eta, beta, base_seed, n_seeds)
+        vin = dict(offline_loss=baseline["offline_loss"],
+                   insitu_loss=baseline["insitu_loss"],
+                   colocated_loss=baseline["colocated_loss"],
+                   colocated_loss_nonideal=res["loss"],
+                   align_sign=baseline["align_sign"],
+                   align_rho=baseline["align_rho"],
+                   colocated_pure=res["pure"])
+        v = verdict.classify(vin)
+        passes = res["loss"] <= baseline["offline_loss"] * (1.0 + config.TOL_REL)
+        trials.append({"magnitude": m, "loss": res["loss"], "pure": res["pure"],
+                       "verdict": v, "passes": passes})
+        if v == "PASS" and requirement is None:
+            requirement = m
+    return {"mode": mode, "relieve_decay": relieve_decay,
+            "requirement": requirement, "trials": trials}
+
+
 # Field-readout tasks are the ones under investigation; parity2 is the PASS control.
 _FIELD_TASKS = {"unitary_fit", "regression"}
 
