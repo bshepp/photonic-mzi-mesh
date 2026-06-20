@@ -1,0 +1,1026 @@
+{
+  "4": {
+    "unitary_fit": {
+      "verdict": "AMBIGUOUS",
+      "offline_loss": 0.20504559377141066,
+      "factor_sweeps": {
+        "noise": [
+          {
+            "magnitude": 0.0,
+            "loss": 0.2050459720447893,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 1e-05,
+            "loss": 0.20505104084395134,
+            "spread": 1.0317044107520651e-05,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.0001,
+            "loss": 0.20509836914041352,
+            "spread": 0.0001029265095539943,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.001,
+            "loss": 0.20574078800575785,
+            "spread": 0.0010088041209866214,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.01,
+            "loss": 0.23068215988723284,
+            "spread": 0.013400971042360658,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.1,
+            "loss": 0.4764482525907292,
+            "spread": 0.046209115869392726,
+            "pure": true,
+            "passes": false
+          }
+        ],
+        "decay": [
+          {
+            "magnitude": 1000000000000.0,
+            "loss": 0.2050459720447893,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 100000.0,
+            "loss": 0.2068998120610183,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 10000.0,
+            "loss": 0.23635321221796363,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          },
+          {
+            "magnitude": 1000.0,
+            "loss": 0.3406534625725038,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          },
+          {
+            "magnitude": 100.0,
+            "loss": 0.4280341190655358,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          },
+          {
+            "magnitude": 10.0,
+            "loss": 0.5485958931706783,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          }
+        ],
+        "saturation": [
+          {
+            "magnitude": 16.0,
+            "loss": 0.21820682529214627,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 8.0,
+            "loss": 0.2222596782058707,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 4.0,
+            "loss": 0.23068764872208347,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 2.0,
+            "loss": 0.24890421998063764,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          },
+          {
+            "magnitude": 1.0,
+            "loss": 0.29270585570178637,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          }
+        ],
+        "dn_max": [
+          {
+            "magnitude": 10.0,
+            "loss": 0.2050459720447893,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 1.0,
+            "loss": 0.2050459720447893,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.1,
+            "loss": 0.2050459720447893,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.01,
+            "loss": 0.2050459720447893,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.001,
+            "loss": 0.2398828675878797,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          }
+        ],
+        "tau": [
+          {
+            "magnitude": 0.5,
+            "loss": 0.15115682905900202,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 1.0,
+            "loss": 0.2050459720447893,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 2.0,
+            "loss": 0.289245611893106,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          },
+          {
+            "magnitude": 5.0,
+            "loss": 0.4368131065817807,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          },
+          {
+            "magnitude": 10.0,
+            "loss": 0.5051552922897126,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          }
+        ]
+      },
+      "critical": {
+        "noise": [
+          0.01,
+          0.1
+        ],
+        "decay": [
+          100000.0,
+          10000.0
+        ],
+        "saturation": [
+          4.0,
+          2.0
+        ],
+        "dn_max": [
+          0.01,
+          0.001
+        ],
+        "tau": [
+          1.0,
+          2.0
+        ]
+      },
+      "loo": {
+        "full_bundle": {
+          "loss": 0.42087895365277916,
+          "spread": 0.003581086139143608,
+          "pure": true,
+          "passes": false
+        },
+        "minus_noise": {
+          "loss": 0.42163701000748066,
+          "spread": 0.0,
+          "pure": true,
+          "passes": false
+        },
+        "minus_decay": {
+          "loss": 0.29369118833707974,
+          "spread": 0.0032061660777634596,
+          "pure": true,
+          "passes": false
+        },
+        "minus_saturation": {
+          "loss": 0.34105815668512246,
+          "spread": 0.0030814014198903813,
+          "pure": true,
+          "passes": false
+        }
+      },
+      "dominant": "decay",
+      "recovery": {
+        "dominant": "decay",
+        "requirement": null,
+        "trials": [
+          {
+            "magnitude": 1000.0,
+            "loss": 0.42087895365277916,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 10000.0,
+            "loss": 0.3139215107279868,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 100000.0,
+            "loss": 0.2951887560572994,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 1000000.0,
+            "loss": 0.29383519855334705,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 1000000000.0,
+            "loss": 0.29369133155950655,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 1000000000000.0,
+            "loss": 0.29369118833707974,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          }
+        ]
+      },
+      "recovery_headroom": {
+        "mode": "headroom_fixed_rest",
+        "relieve_decay": false,
+        "requirement": null,
+        "trials": [
+          {
+            "magnitude": 1.0,
+            "loss": 0.42087895365277916,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 2.0,
+            "loss": 0.37476160493079547,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 4.0,
+            "loss": 0.3584091515922263,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 8.0,
+            "loss": 0.3512388744566224,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 16.0,
+            "loss": 0.3478459632036798,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 32.0,
+            "loss": 0.3461930755790593,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          }
+        ]
+      },
+      "recovery_joint": {
+        "mode": "headroom_fixed_rest+decay",
+        "relieve_decay": true,
+        "requirement": 4.0,
+        "trials": [
+          {
+            "magnitude": 1.0,
+            "loss": 0.29369118833707974,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 2.0,
+            "loss": 0.25006487196738736,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 4.0,
+            "loss": 0.23183139590109025,
+            "pure": true,
+            "verdict": "PASS",
+            "passes": true
+          },
+          {
+            "magnitude": 8.0,
+            "loss": 0.223377207795127,
+            "pure": true,
+            "verdict": "PASS",
+            "passes": true
+          },
+          {
+            "magnitude": 16.0,
+            "loss": 0.21930790466714778,
+            "pure": true,
+            "verdict": "PASS",
+            "passes": true
+          },
+          {
+            "magnitude": 32.0,
+            "loss": 0.21731203956444362,
+            "pure": true,
+            "verdict": "PASS",
+            "passes": true
+          }
+        ]
+      },
+      "recovery_anneal": {
+        "requirement": "eta-anneal",
+        "eta0": 0.05,
+        "eta1": 0.0025,
+        "loss": 0.4982417149078344,
+        "pure": true,
+        "verdict": "AMBIGUOUS",
+        "passes": false
+      }
+    },
+    "regression": {
+      "verdict": "AMBIGUOUS",
+      "offline_loss": 0.8192185062179687,
+      "factor_sweeps": {
+        "noise": [
+          {
+            "magnitude": 0.0,
+            "loss": 0.8192192868308952,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 1e-05,
+            "loss": 0.8192110839267492,
+            "spread": 2.7359386405430714e-05,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.0001,
+            "loss": 0.8191392553906734,
+            "spread": 0.0002733019549414053,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.001,
+            "loss": 0.8186223256768947,
+            "spread": 0.002703366916581907,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.01,
+            "loss": 0.8386111948058177,
+            "spread": 0.02386308491637397,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.1,
+            "loss": 1.8789041158405546,
+            "spread": 0.18076014024694947,
+            "pure": true,
+            "passes": false
+          }
+        ],
+        "decay": [
+          {
+            "magnitude": 1000000000000.0,
+            "loss": 0.8192192868308952,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 100000.0,
+            "loss": 0.819652063595568,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 10000.0,
+            "loss": 0.8475773329564527,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 1000.0,
+            "loss": 1.1010695334059697,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          },
+          {
+            "magnitude": 100.0,
+            "loss": 1.379532688699231,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          },
+          {
+            "magnitude": 10.0,
+            "loss": 1.8670219578063325,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          }
+        ],
+        "saturation": [
+          {
+            "magnitude": 16.0,
+            "loss": 0.8381476424954661,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 8.0,
+            "loss": 0.8493213212537298,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 4.0,
+            "loss": 0.8755881799807614,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 2.0,
+            "loss": 0.941426504889455,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 1.0,
+            "loss": 1.1056101803276237,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          }
+        ],
+        "dn_max": [
+          {
+            "magnitude": 10.0,
+            "loss": 0.8192192868308952,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 1.0,
+            "loss": 0.8192192868308952,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.1,
+            "loss": 0.8192192868308952,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.01,
+            "loss": 0.819272311896751,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.001,
+            "loss": 1.3357120478539963,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          }
+        ],
+        "tau": [
+          {
+            "magnitude": 0.5,
+            "loss": 0.7736808052335541,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 1.0,
+            "loss": 0.8192192868308952,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 2.0,
+            "loss": 0.9661279234884188,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          },
+          {
+            "magnitude": 5.0,
+            "loss": 1.3023233382838235,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          },
+          {
+            "magnitude": 10.0,
+            "loss": 1.5887686937811702,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          }
+        ]
+      },
+      "critical": {
+        "noise": [
+          0.01,
+          0.1
+        ],
+        "decay": [
+          10000.0,
+          1000.0
+        ],
+        "saturation": [
+          2.0,
+          1.0
+        ],
+        "dn_max": [
+          0.01,
+          0.001
+        ],
+        "tau": [
+          1.0,
+          2.0
+        ]
+      },
+      "loo": {
+        "full_bundle": {
+          "loss": 1.2573491276725166,
+          "spread": 0.003217572627316979,
+          "pure": true,
+          "passes": false
+        },
+        "minus_noise": {
+          "loss": 1.257491872345286,
+          "spread": 0.0,
+          "pure": true,
+          "passes": false
+        },
+        "minus_decay": {
+          "loss": 1.1072223027540011,
+          "spread": 0.002022218885238906,
+          "pure": true,
+          "passes": false
+        },
+        "minus_saturation": {
+          "loss": 1.0936018879951108,
+          "spread": 0.02451985893599767,
+          "pure": true,
+          "passes": false
+        }
+      },
+      "dominant": "saturation",
+      "recovery": {
+        "dominant": "saturation",
+        "requirement": null,
+        "trials": [
+          {
+            "magnitude": 1.0,
+            "loss": 1.2573491276725166,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 2.0,
+            "loss": 1.159057460632214,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 4.0,
+            "loss": 1.8908588155242572,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 8.0,
+            "loss": 2.732936802070572,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 16.0,
+            "loss": 2.3969013974446556,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 32.0,
+            "loss": 3.8479672970072003,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          }
+        ]
+      },
+      "recovery_headroom": {
+        "mode": "headroom_fixed_rest",
+        "relieve_decay": false,
+        "requirement": null,
+        "trials": [
+          {
+            "magnitude": 1.0,
+            "loss": 1.2573491276725166,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 2.0,
+            "loss": 1.1838744162212498,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 4.0,
+            "loss": 1.1463458928515933,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 8.0,
+            "loss": 1.1264001395574872,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 16.0,
+            "loss": 1.11677739991182,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          },
+          {
+            "magnitude": 32.0,
+            "loss": 1.1121193880294378,
+            "pure": true,
+            "verdict": "AMBIGUOUS",
+            "passes": false
+          }
+        ]
+      },
+      "recovery_joint": null,
+      "recovery_anneal": {
+        "requirement": "eta-anneal",
+        "eta0": 0.05,
+        "eta1": 0.0025,
+        "loss": 2.1913587926925913,
+        "pure": true,
+        "verdict": "AMBIGUOUS",
+        "passes": false
+      }
+    },
+    "parity2": {
+      "verdict": "PASS",
+      "offline_loss": 0.29854744956477297,
+      "factor_sweeps": {
+        "noise": [
+          {
+            "magnitude": 0.0,
+            "loss": 0.29854750741872765,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 1e-05,
+            "loss": 0.29854279315427423,
+            "spread": 3.052002680132803e-06,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.0001,
+            "loss": 0.298501187173544,
+            "spread": 3.010143637873561e-05,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.001,
+            "loss": 0.29816513736543276,
+            "spread": 0.00025962175708622626,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.01,
+            "loss": 0.30198544020317414,
+            "spread": 0.0011376657515280782,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.1,
+            "loss": 0.4127212423351037,
+            "spread": 0.0454786538529613,
+            "pure": true,
+            "passes": false
+          }
+        ],
+        "decay": [
+          {
+            "magnitude": 1000000000000.0,
+            "loss": 0.29854750741872765,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 100000.0,
+            "loss": 0.29782028003930267,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 10000.0,
+            "loss": 0.295782355383264,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 1000.0,
+            "loss": 0.3077862490755269,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 100.0,
+            "loss": 0.3480140181516563,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          },
+          {
+            "magnitude": 10.0,
+            "loss": 0.3633628870822909,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          }
+        ],
+        "saturation": [
+          {
+            "magnitude": 16.0,
+            "loss": 0.29914238031254925,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 8.0,
+            "loss": 0.2997765816671608,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 4.0,
+            "loss": 0.30117486222399237,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 2.0,
+            "loss": 0.30457358136328855,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 1.0,
+            "loss": 0.31389013721889025,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          }
+        ],
+        "dn_max": [
+          {
+            "magnitude": 10.0,
+            "loss": 0.29854750741872765,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 1.0,
+            "loss": 0.29854750741872765,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.1,
+            "loss": 0.29854750741872765,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.01,
+            "loss": 0.29854750741872765,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 0.001,
+            "loss": 0.30200924954138353,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          }
+        ],
+        "tau": [
+          {
+            "magnitude": 0.5,
+            "loss": 0.2892717804282313,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 1.0,
+            "loss": 0.29854750741872765,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 2.0,
+            "loss": 0.31343445109329776,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 5.0,
+            "loss": 0.3352310460442146,
+            "spread": 0.0,
+            "pure": true,
+            "passes": true
+          },
+          {
+            "magnitude": 10.0,
+            "loss": 0.35187115612131065,
+            "spread": 0.0,
+            "pure": true,
+            "passes": false
+          }
+        ]
+      },
+      "critical": {
+        "noise": [
+          0.01,
+          0.1
+        ],
+        "decay": [
+          1000.0,
+          100.0
+        ],
+        "saturation": null,
+        "dn_max": null,
+        "tau": [
+          5.0,
+          10.0
+        ]
+      },
+      "loo": {
+        "full_bundle": {
+          "loss": 0.3040961669960686,
+          "spread": 0.0013973178364499403,
+          "pure": true,
+          "passes": true
+        },
+        "minus_noise": {
+          "loss": 0.3030686387684942,
+          "spread": 0.0,
+          "pure": true,
+          "passes": true
+        },
+        "minus_decay": {
+          "loss": 0.3133917832435619,
+          "spread": 0.0004483450336593253,
+          "pure": true,
+          "passes": true
+        },
+        "minus_saturation": {
+          "loss": 0.3073361570004448,
+          "spread": 0.0009640306589809607,
+          "pure": true,
+          "passes": true
+        }
+      },
+      "dominant": "noise",
+      "recovery": null,
+      "recovery_headroom": null,
+      "recovery_joint": null,
+      "recovery_anneal": null
+    }
+  }
+}

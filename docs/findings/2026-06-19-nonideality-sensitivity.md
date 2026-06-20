@@ -1,5 +1,8 @@
 # Findings — 2026-06-19 — Non-Ideality Sensitivity & Recovery
 
+> **Follow-up:** the saturation-recovery confound (N_REST=m·π) is removed and the foreclosure re-tested
+> at scale (N∈{4,6,8}) in [`2026-06-19-headroom-recovery-and-scaling.md`](2026-06-19-headroom-recovery-and-scaling.md).
+
 ## Observed
 
 Study run: `python sweep.py` (full `config.EPOCHS = 400`, all OAT sweeps + LOO + device-spec recovery
