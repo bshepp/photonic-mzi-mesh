@@ -78,11 +78,10 @@ thereafter. Device-spec requirement: joint τ_decay ≥ ~1e12 (effective infinit
 ### Regression — no joint probe
 
 The `recovery_joint` field for regression is `null` in `results/sweep_scaled.json`: the joint probe
-was not run for regression because it is not listed as the dominant factor's recovery path in the
-sweep configuration (regression's dominant factor is saturation; the joint probe is defined only for
-unitary_fit where decay is dominant and saturation is the identified secondary floor). The LOO and
-clean headroom data fully characterize regression's foreclosure, so the null entry is expected and
-not a gap.
+was scoped to unitary_fit only (its decay-relief residual floor is the saturation term). The LOO and
+clean-headroom data fully characterize regression's **single-factor** foreclosure; the **joint**
+decay+headroom pathway — the one that recovered unitary_fit (below) — is **untested** for regression,
+so the null entry is a deliberate scope choice, not evidence that joint relief would fail here.
 
 ---
 
@@ -100,18 +99,21 @@ beneficial for regression — but insufficient to pass the gate.
 
 ### Is regression genuinely foreclosed?
 
-Yes, with high confidence. The clean headroom sweep asymptotes near the LOO `minus_saturation` bound
-(1.094e+00), and neither clean headroom relief alone nor any other single-factor recovery crosses the
-9.421e-01 gate. The LOO bound itself (which sets saturation to fully ideal, unbounded range,
-N_REST = 0) at 1.094e+00 already fails the gate, showing that removing saturation constraints
-entirely is not enough. The joint probe was not run for regression (regression's secondary floor
-contributor would be decay, which in OAT still passes at device value τ_decay = 1e3), but the LOO
-`minus_decay` value of 1.107e+00 also fails the gate. Even if both dominant factors (saturation and
-decay) were simultaneously relieved, the LOO values individually sit above the gate, which suggests
-that the regression floor under the full bundle reflects a deeper interaction — likely the
-combination of index dynamics and the field-readout gradient's sensitivity to accumulated drift. The
-foreclosure on regression appears genuine within the current parameter set, not an artifact of
-parametrization.
+To every **single-factor** recovery tried, yes. The clean headroom sweep asymptotes near the LOO
+`minus_saturation` bound (1.094e+00) without crossing the 9.421e-01 gate, so removing the saturation
+constraint entirely is not enough; and removing decay alone also fails (LOO `minus_decay` = 1.107e+00,
+and decay-alone OAT at the device value τ_decay = 1e3 is ~1.101e+00 — both above the gate). No
+single-factor relief — headroom, full saturation removal, or decay removal — recovers regression at
+N=4.
+
+What is **not** settled is whether **joint** decay+headroom relief would recover regression, because
+that probe was scoped to unitary_fit and not run for regression. unitary_fit is a direct cautionary
+precedent: there, decay-alone relief *failed* (residual 2.937e-01) yet joint decay+headroom *passed*
+at m=4 — so individual single-factor LOO failures do **not** imply the joint relief fails. By that
+analogy the regression joint pathway is a genuine open question, not foreclosed by the single-factor
+data here. Honest summary: **regression is foreclosed to every single-factor recovery, but the
+joint-relief pathway that rescued unitary_fit is untested for it** — a worthwhile addition to the
+scaled run.
 
 ### Does unitary_fit recover under joint relief? Is the foreclosure current-parameter-set-limited?
 
@@ -124,9 +126,10 @@ that neither factor alone can lift, but that two-factor relief removes. The gate
 achievable for unitary_fit given sufficient decay hold time and index range — the question for the
 AWS scaled run is whether this conclusion holds as N grows.
 
-The regression task's foreclosure is more robust: it does not exhibit the same joint-relief recovery
-pathway, and the LOO evidence suggests a deeper floor. Whether larger N changes this is an open
-question.
+For regression the same joint-relief pathway has not been tried, so its foreclosure is established
+only against single-factor relief — strictly weaker evidence than unitary_fit's clean recovery.
+Running the joint decay+headroom probe for regression (and seeing whether either result survives
+larger N) are the open questions.
 
 ### Cross-N {6,8} scaling — PENDING AWS run
 
