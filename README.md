@@ -56,3 +56,7 @@ the signal being processed is the same physical event that reshapes the processo
 high-novelty "signed-amplitude" bet — it should escape the parity wall that forecloses on passive monotone
 networks. References: Shen et al. *Nat. Photonics* 2017; Hughes et al. *Optica* 2018; Clements et al.
 *Optica* 2016; Williamson et al. 2020; Stern et al. *PRX* 2021 (coupled learning).
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE). Copyright 2026 Brian Sheppard.
